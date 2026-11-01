@@ -440,7 +440,11 @@ export function VerTab({
                 <div className="supertorneo-col-juego">
                   {selTorneo.juegos.length > 0 && (
                     <SelectorJuego
-                      juegos={selTorneo.juegos}
+                      juegos={[...selTorneo.juegos].sort((a, b) => {
+                        const ca = juegos.find((x) => x.id === a.id)?.creado_en || ''
+                        const cb = juegos.find((x) => x.id === b.id)?.creado_en || ''
+                        return cb.localeCompare(ca) || b.id - a.id
+                      })}
                       sel={torneoJuego}
                       onSel={(j) => setSelTorneoJuegoId(j.id)}
                     />

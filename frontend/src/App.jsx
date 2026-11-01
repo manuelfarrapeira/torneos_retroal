@@ -889,7 +889,13 @@ export default function App() {
   useEffect(() => {
     setSelTorneoJuegoId((prevId) => {
       const pertenece = selTorneo?.juegos?.some((g) => g.id === prevId)
-      return pertenece ? prevId : (selTorneo?.juegos?.[0]?.id ?? null)
+      if (pertenece) return prevId
+      const lista = selTorneo?.juegos ?? []
+      if (selTorneo?.tipo !== 'super') return lista[0]?.id ?? null
+      // En supertorneos se selecciona por defecto el juego creado más recientemente.
+      const creado = (g) => juegos.find((x) => x.id === g.id)?.creado_en || ''
+      const reciente = [...lista].sort((a, b) => creado(b).localeCompare(creado(a)) || b.id - a.id)[0]
+      return reciente?.id ?? null
     })
     setFiltroTorneoUser('')
     setTorneoScoreEditando(null)

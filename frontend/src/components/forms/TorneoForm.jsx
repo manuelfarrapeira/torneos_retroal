@@ -99,7 +99,9 @@ export function TorneoForm({ torneo, juegos, onGuardar, onCancelar, onError, onC
     setJuegoUnico(nuevo)
   }
 
-  const disponibles = juegos.filter((j) => !juegosSel.includes(j.id))
+  const disponibles = juegos
+    .filter((j) => !juegosSel.includes(j.id))
+    .sort((a, b) => String(b.creado_en || '').localeCompare(String(a.creado_en || '')) || b.id - a.id)
   const elegidos = juegosSel.map((id) => juegos.find((j) => j.id === id)).filter(Boolean)
 
   function submit(e) {
