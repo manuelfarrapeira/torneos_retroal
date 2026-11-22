@@ -228,6 +228,16 @@ export default function App() {
   const [torneosJugadorCargando, setTorneosJugadorCargando] = useState(false)
   const [filtroJugadorDetalleTorneo, setFiltroJugadorDetalleTorneo] = useState('')
   const [filtroJugadorDetalleSuper, setFiltroJugadorDetalleSuper] = useState('')
+  const [ordenPosDetalle, setOrdenPosDetalle] = useState(null) // null | 'asc' | 'desc'
+  const alternarOrdenPos = () => setOrdenPosDetalle((o) => (o === 'asc' ? 'desc' : 'asc'))
+  const ordenarPorPos = (filas, getPos) => (
+    ordenPosDetalle ? [...filas].sort((a, b) => (ordenPosDetalle === 'asc' ? 1 : -1) * (getPos(a) - getPos(b))) : filas
+  )
+  const thPos = (texto = 'POS') => (
+    <th className="th-ordenable" style={{ cursor: 'pointer' }} onClick={alternarOrdenPos} title="Ordenar por posición">
+      {texto}{ordenPosDetalle === 'asc' ? ' ▲' : ordenPosDetalle === 'desc' ? ' ▼' : ''}
+    </th>
+  )
   const [anchoDetalleJugador, setAnchoDetalleJugador] = useState(0)
   const refDetalleJugador = useRef(null)
   const refJugadorDetalleYaCargado = useRef(null)
@@ -473,6 +483,7 @@ export default function App() {
     setFiltroJugadorDetalleJuego('')
     setFiltroJugadorDetalleTorneo('')
     setFiltroJugadorDetalleSuper('')
+    setOrdenPosDetalle(null)
     setJugadorDetalleTab('clasificacion')
     setTorneosJugador(null)
     setSupertorneosJugador(null)
@@ -1883,6 +1894,12 @@ export default function App() {
               >
                 🎖️ SUPERTORNEOS
               </button>
+              <button
+                className={jugadorDetalleTab === 'nojugados' ? 'tab activa' : 'tab'}
+                onClick={() => setJugadorDetalleTab('nojugados')}
+              >
+                🎮 NO JUGADOS
+              </button>
               {arcadeJugador && (
                 <button
                   className={jugadorDetalleTab === 'arcade' ? 'tab activa' : 'tab'}
@@ -1895,11 +1912,44 @@ export default function App() {
                 <option value="clasificacion">🏆 CLASIFICACIÓN</option>
                 <option value="torneos">🏅 RETOS</option>
                 <option value="supertorneos">🎖️ SUPERTORNEOS</option>
+                <option value="nojugados">🎮 NO JUGADOS</option>
                 {arcadeJugador && <option value="arcade">🏪 ARCADE</option>}
               </select>
             </nav>
 
             <div className="subtab-panel modal-subtab-panel">
+              {jugadorDetalleTab === 'nojugados' && (() => {
+                const jugados = new Set((clasificacion?.detallePorJugador?.get(jugadorDetalle) || []).map((d) => d.juego.id))
+                const noJugados = juegos
+                  .filter((j) => !jugados.has(j.id))
+                  .sort((a, b) => normalizarTexto(a.nombre).localeCompare(normalizarTexto(b.nombre)))
+                return (
+                  <div className="detalle-jugador-scroll">
+                    {jugadorDetalleClasificacionCargando ? (
+                      <div className="loading-spinner-wrap">
+                        <span className="loading-spinner" />
+                      </div>
+                    ) : noJugados.length === 0 ? (
+                      <p className="modal-msg">¡Ha jugado a todos los juegos!</p>
+                    ) : (
+                      <table className="tabla-detalle-jugador">
+                        <thead>
+                          <tr><th></th><th>JUEGO</th></tr>
+                        </thead>
+                        <tbody>
+                          {noJugados.map((juego) => (
+                            <tr key={juego.id}>
+                              <td className="recreativa-logo"><LogoThumb juego={juego} size={5} /></td>
+                              <td className="recreativa-nombre">{juego.nombre}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                )
+              })()}
+
               {jugadorDetalleTab === 'arcade' && arcadeJugador && (
                 <div className="arcade-card jugador-arcade-card">
                   <div className="arcade-img-wrap" style={{ cursor: arcadeJugador.imagen ? 'pointer' : 'default' }} onClick={() => arcadeJugador.imagen && setArcadeJugadorImg(arcadeJugador.imagen)}>
@@ -1938,12 +1988,15 @@ export default function App() {
                     ) : (
                       <table className="tabla-detalle-jugador">
                         <thead>
-                          <tr><th></th><th>JUEGO</th><th>POS</th><th>PUNTUACIÓN</th></tr>
+                          <tr><th></th><th>JUEGO</th>{thPos()}<th>PUNTUACIÓN</th></tr>
                         </thead>
                         <tbody>
                           {(() => {
-                            const filas = clasificacion.detallePorJugador.get(jugadorDetalle)
-                              .filter(({ juego }) => normalizarTexto(juego.nombre).includes(normalizarTexto(filtroJugadorDetalleJuego)))
+                            const filas = ordenarPorPos(
+                              clasificacion.detallePorJugador.get(jugadorDetalle)
+                                .filter(({ juego }) => normalizarTexto(juego.nombre).includes(normalizarTexto(filtroJugadorDetalleJuego))),
+                              (f) => f.pos
+                            )
                             if (filas.length === 0) {
                               return <tr><td colSpan={4} className="vacio-detalle">Sin juegos que coincidan</td></tr>
                             }
@@ -1992,12 +2045,15 @@ export default function App() {
                     ) : (
                       <table className="tabla-detalle-jugador">
                         <thead>
-                          <tr><th></th><th>RETO</th><th>JUEGO</th><th>POS</th></tr>
+                          <tr><th></th><th>RETO</th><th>JUEGO</th>{thPos()}</tr>
                         </thead>
                         <tbody>
                           {(() => {
-                            const filas = torneosJugador
-                              .filter((t) => normalizarTexto(t.nombre).includes(normalizarTexto(filtroJugadorDetalleTorneo)))
+                            const filas = ordenarPorPos(
+                              torneosJugador
+                                .filter((t) => normalizarTexto(t.nombre).includes(normalizarTexto(filtroJugadorDetalleTorneo))),
+                              (t) => t.pos
+                            )
                             if (filas.length === 0) {
                               return <tr><td colSpan={4} className="vacio-detalle">Sin retos que coincidan</td></tr>
                             }
@@ -2057,10 +2113,10 @@ export default function App() {
                                 </div>
                                 <table className="tabla-detalle-jugador tabla-supertorneo-juegos">
                                   <thead>
-                                    <tr><th></th><th>JUEGO</th><th>POS EN JUEGO</th><th>PTS</th></tr>
+                                    <tr><th></th><th>JUEGO</th>{thPos('POS EN JUEGO')}<th>PTS</th></tr>
                                   </thead>
                                   <tbody>
-                                    {(st.juegos || []).map(({ juego, pos, total, puntos }) => (
+                                    {ordenarPorPos(st.juegos || [], (j) => j.pos).map(({ juego, pos, total, puntos }) => (
                                       <tr key={juego.id}>
                                         <td className="recreativa-logo"><LogoThumb juego={juego} size={5} /></td>
                                         <td className="recreativa-nombre">{juego.nombre}</td>

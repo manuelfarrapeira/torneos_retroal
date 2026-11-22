@@ -1513,6 +1513,7 @@ button.vmarquee-juego:hover { color: var(--sms-blue); text-decoration: none; }
   top: 0;
   background: var(--sms-blue-dark);
 }
+.tabla-detalle-jugador th.th-ordenable { white-space: nowrap; min-width: 80px; user-select: none; }
 .tabla-detalle-jugador td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; color: var(--text-dark); }
 .tabla-detalle-jugador tbody tr:nth-child(even) { background: #f8f5ed; }
 .tabla-detalle-jugador tbody tr:hover { background: #d8e5ff; }
