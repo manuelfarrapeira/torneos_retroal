@@ -3640,3 +3640,20 @@ video.shot-thumb {
 .jugador-arcade-card { width: 240px; max-width: 100%; margin: 0 auto; flex-direction: column; }
 .arcade-jugador { text-align: center; font-family: var(--font-pixel); font-size: 12px; padding: 6px 4px; word-break: break-word; }
 .arcade-jugador-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+
+/* Teclado en pantalla (solo modo kiosco: ?kiosk=1) */
+body.osk-abierto { padding-bottom: 340px; }
+.osk {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 99999;
+  background: #0a0a14; border-top: 2px solid #0ff; padding: 8px;
+  display: flex; flex-direction: column; gap: 6px; user-select: none;
+  box-shadow: 0 -4px 20px rgba(0, 255, 255, 0.4);
+}
+.osk-row { display: flex; gap: 6px; justify-content: center; }
+.osk-key {
+  flex: 1; max-width: 90px; min-height: 52px; font-size: 1.4rem; font-family: inherit;
+  background: #14142a; color: #0ff; border: 1px solid #0ff; border-radius: 6px; cursor: pointer;
+}
+.osk-key:active, .osk-key.activa { background: #0ff; color: #000; }
+.osk-key.wide { max-width: 120px; }
+.osk-key.space { max-width: 500px; }
