@@ -1,0 +1,298 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111827">
+
+    <title>Batocera Manager</title>
+
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/style.css">
+
+    <script type="module" src="/js/app.js"></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header class="header">
+
+            <div class="brand">
+                <img src="/assets/icons/icon.svg" alt="" class="brand-icon">
+                <div>
+                    <h1>Batocera Manager</h1>
+                    <p>RETRO GAMING CONTROL</p>
+                </div>
+            </div>
+
+        </header>
+
+        <nav class="tabs" aria-label="Secciones">
+
+            <button class="tab active" data-tab="screenshots">
+                <span>▧</span> Capturas
+            </button>
+
+            <button class="tab" data-tab="recordings">
+                <span>▶</span> Grabaciones
+            </button>
+
+            <button class="tab" data-tab="games">
+                <span>🏆</span> Partidas
+            </button>
+
+        </nav>
+
+        <!-- CAPTURAS -->
+
+        <section id="screenshotsPanel" class="panel active">
+
+            <section class="card capture-card">
+
+                <div class="section-heading">
+                    <span class="section-icon">📸</span>
+                    <div>
+                        <h2>Captura de pantalla</h2>
+                        <p>Guarda lo que estás jugando ahora mismo.</p>
+                    </div>
+                </div>
+
+                <button id="captureButton" class="button button-primary">
+                    📸 CAPTURAR PANTALLA
+                </button>
+
+                <div id="captureStatus" class="message" role="status">
+                    Listo para capturar.
+                </div>
+
+            </section>
+
+            <div class="list-heading">
+                <div>
+                    <h2>Mis capturas</h2>
+                    <p id="screenshotCount">Cargando...</p>
+                </div>
+
+                <button id="refreshScreenshots" class="icon-button"
+                        aria-label="Actualizar capturas" title="Actualizar">
+                    ↻
+                </button>
+            </div>
+
+            <div id="screenshotsList" class="screenshots-grid">
+
+                <div class="empty-state">Cargando capturas...</div>
+
+            </div>
+
+        </section>
+
+        <!-- GRABACIONES -->
+
+        <section id="recordingsPanel" class="panel">
+
+            <section class="card">
+
+                <div class="section-heading">
+                    <span class="section-icon">🎥</span>
+                    <div>
+                        <h2>Grabación de pantalla</h2>
+                        <p>Controla la grabación de tus partidas.</p>
+                    </div>
+                </div>
+
+                <div id="recordIndicator" class="record-indicator unknown">
+
+                    <span class="indicator-dot"></span>
+
+                    <span id="recordStatus">
+                        CONSULTANDO ESTADO...
+                    </span>
+
+                </div>
+
+                <div class="record-buttons">
+
+                    <button id="startButton" class="button button-green" disabled>
+                        ▶ INICIAR
+                    </button>
+
+                    <button id="stopButton" class="button button-red" disabled>
+                        ■ DETENER
+                    </button>
+
+                </div>
+
+                <div id="recordMessage" class="message" role="status">
+                    Consultando estado de grabación...
+                </div>
+
+            </section>
+
+            <div class="list-heading">
+                <div>
+                    <h2>Mis grabaciones</h2>
+                    <p id="recordingCount">Cargando...</p>
+                </div>
+
+                <button id="refreshRecordings" class="icon-button"
+                        aria-label="Actualizar grabaciones" title="Actualizar">
+                    ↻
+                </button>
+            </div>
+
+            <div id="recordingsList" class="recordings-list">
+
+                <div class="empty-state">Cargando grabaciones...</div>
+
+            </div>
+
+        </section>
+
+        <!-- PARTIDAS DE TORNEO -->
+
+        <section id="gamesPanel" class="panel">
+
+            <section class="card">
+                <div class="section-heading">
+                    <span class="section-icon">🏆</span>
+                    <div>
+                        <h2>Partida de torneo</h2>
+                        <p>Graba una partida y guarda automáticamente su resultado.</p>
+                    </div>
+                </div>
+
+                <div id="gameSetup">
+                    <div class="field-group">
+                        <label for="gameName">Juego</label>
+                        <div class="combo" id="gameCombo">
+                            <input id="gameName" class="text-input" type="text" maxlength="100" placeholder="Elige un juego o escribe otro nombre" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="gameCatalog" required>
+                            <img id="gameComboLogo" class="combo-selected-logo" alt="" hidden>
+                            <button type="button" id="gameComboToggle" class="combo-toggle" aria-label="Mostrar juegos" tabindex="-1">▾</button>
+                            <div id="gameCatalog" class="combo-list" role="listbox" hidden></div>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="playerName">Jugador</label>
+                        <input id="playerName" class="text-input" type="text" maxlength="80" placeholder="Nombre del jugador" autocomplete="off" required>
+                    </div>
+                    <button id="startGameButton" class="button button-primary" disabled>▶ INICIAR PARTIDA</button>
+                </div>
+
+                <div id="gameActive" hidden>
+                    <div class="record-indicator recording">
+                        <span class="indicator-dot"></span>
+                        <span>● GRABANDO PARTIDA</span>
+                    </div>
+                    <div class="game-clock" id="gameTimer">00:00:00</div>
+                    <div class="game-session-info">
+                        <div><span>Juego</span><strong id="activeGameName"></strong></div>
+                        <div><span>Jugador</span><strong id="activePlayerName"></strong></div>
+                    </div>
+                    <button id="finishGameButton" class="button button-red button-primary">■ TERMINAR PARTIDA</button>
+                </div>
+
+                <div id="gameResult" hidden>
+                    <div class="notice-box">📸 Captura final realizada. Completa los datos del resultado.</div>
+                    <div id="gameParams"></div>
+                    <div id="gameDefaultFields">
+                    <div class="field-group">
+                        <label for="gameScore">Puntuación</label>
+                        <input id="gameScore" class="text-input" type="text" maxlength="60" placeholder="Introduce la puntuación" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="gamePhase">Fase (opcional)</label>
+                        <input id="gamePhase" class="text-input" type="text" maxlength="100" placeholder="Ej. Semifinal, nivel 5...">
+                    </div>
+                    </div>
+                    <button id="saveGameButton" class="button button-primary">✓ ACEPTAR Y GUARDAR PARTIDA</button>
+                </div>
+
+                <div id="gameMessage" class="message" role="status">Listo para iniciar una partida.</div>
+            </section>
+
+            <div class="list-heading">
+                <div>
+                    <h2>Mis partidas</h2>
+                    <p id="gameCount">Cargando...</p>
+                </div>
+                <button id="refreshGames" class="icon-button" aria-label="Actualizar partidas" title="Actualizar">↻</button>
+            </div>
+            <div id="gamesList" class="games-list">
+                <div class="empty-state">Cargando partidas...</div>
+            </div>
+
+        </section>
+
+        <footer>
+            BATOCERA MANAGER <span>·</span> VERSION 3.0
+        </footer>
+
+    </main>
+
+    <!-- VISOR MULTIMEDIA -->
+
+    <div id="viewer" class="viewer" hidden>
+
+        <div class="viewer-header">
+
+            <span id="viewerTitle">Vista previa</span>
+
+            <button id="closeViewer" class="icon-button"
+                    aria-label="Cerrar">✕</button>
+
+        </div>
+
+        <div class="viewer-content">
+
+            <img id="viewerImage" alt="Vista previa" hidden>
+
+            <video id="viewerVideo"
+                   controls
+                   playsinline
+                   preload="metadata"
+                   hidden>
+            </video>
+
+        </div>
+
+    </div>
+
+    <!-- CONFIRMACION DE ELIMINACION -->
+
+    <div id="confirmDialog" class="dialog" hidden>
+
+        <div class="dialog-card">
+
+            <h2>Eliminar archivo</h2>
+
+            <p id="confirmMessage">
+                ¿Quieres eliminar este archivo?
+            </p>
+
+            <div class="dialog-actions">
+
+                <button id="cancelDelete" class="button button-secondary">
+                    CANCELAR
+                </button>
+
+                <button id="confirmDelete" class="button button-red">
+                    ELIMINAR
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+
+</body>
+</html>

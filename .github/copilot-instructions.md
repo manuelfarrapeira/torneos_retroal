@@ -222,6 +222,34 @@ copias `.bak`). Ver `LEEME.txt`.
 - Crea/activa la colección **"Torneos"** en EmulationStation con ambos ports
   y copia sus imágenes al tema 00-RETROAL-THEME (`archivos/coleccion-Torneos/`).
 
+## Servicio Batocera Manager (carpeta `servicios_batocera/`)
+
+Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y
+"Partidas" de torneo. La copia fuente en el repo está en
+`servicios_batocera/system/batocera-manager/` (código) y
+`servicios_batocera/system/services/batocera_manager` (script de servicio); en Batocera
+viven en `/userdata/system/batocera-manager/` y
+`/userdata/system/services/batocera_manager` (`\\BATOCERA\share\system\...`).
+
+**Regla de trabajo:** cualquier cambio sobre este servicio se hace PRIMERO en `servicios_batocera/` y DESPUÉS se copia a Batocera (SMB `\\BATOCERA\share\system\...`).
+Nunca editar solo en Batocera. Tras copiar código Python reiniciar con
+`bash /userdata/system/services/batocera_manager stop` y luego `start` por SSH
+(`ssh-batocera`); los cambios en `web/` solo necesitan recargar la página.
+No sobrescribir ni versionar el estado de runtime de Batocera
+(`game_session.json`, `batocera_manager.pid`, `logs/`, `juegos_catalogo.json`,
+`__pycache__`): no copiarlos desde el repo hacia Batocera.
+
+- Pestaña **Partidas** (`core/games.py`, `web/js/games.js`): el campo "Juego" es
+  un desplegable con logo (catálogo) que también admite texto libre. El catálogo
+  se descarga SIEMPRE de `https://torneos.retroal.com/api/juegos_parametros.php`
+  (`backend/api/juegos_parametros.php`: juegos + parámetros con tipo
+  `numero|tiempo|texto`, `es_ranking`, `logo_url`); solo si falla usa la última
+  copia en `juegos_catalogo.json`. Juego del catálogo → al terminar se piden un
+  input por parámetro (los de ranking obligatorios); juego libre → Puntuación y
+  Fase como antes.
+- Los vídeos de partida se mueven de `/userdata/recordings` a `/userdata/partidas`
+  (con `.json` y `_resumen.svg`).
+
 ## Git / control de versiones
 
 - `.gitignore` excluye: `backend/uploads/`, `frontend/node_modules/`,
