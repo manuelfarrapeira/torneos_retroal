@@ -87,8 +87,10 @@ def download_thumb(url):
 class MpvLink:
     """Conexión persistente con mpv: envía órdenes, observa propiedades y dibuja la barra."""
 
-    def __init__(self, path):
+    def __init__(self, path, legend=None):
         self.path = path
+        self.legend = legend
+        self.legend_on = False
         self.props = {}
         self.sock = None
         self.closed = False
@@ -110,7 +112,7 @@ class MpvLink:
         else:
             return
         self.sock = sock
-        for i, name in enumerate(("time-pos", "duration", "pause", "volume")):
+        for i, name in enumerate(("time-pos", "duration", "pause", "volume", "osd-width", "osd-height")):
             self.send("observe_property", i + 1, name)
         buf = b""
         while not self.closed:
@@ -159,12 +161,23 @@ class MpvLink:
             if self.last_overlay is not None:
                 self.send("osd-overlay", 1, "none", "")
                 self.last_overlay = None
+            if self.legend_on:
+                self.send("overlay-remove", 2)
+                self.legend_on = False
             return
         frac = min(1.0, pos / dur) if dur else 0.0
+        ow, oh = self.props.get("osd-width"), self.props.get("osd-height")
+        if self.legend and not self.legend_on and ow and oh:
+            try:
+                path, lw, lh = self.legend()
+                self.send("overlay-add", 2, (ow - lw) // 2, int(oh * 548 / 720), path, 0, "bgra", lw, lh, lw * 4)
+                self.legend_on = True
+            except Exception:
+                self.legend = None
         x = 60 + int(1160 * frac)
         shape = "{\\pos(0,0)\\an7\\bord0\\shad0\\1c&H%s&%s\\p1}m %s{\\p0}"
         lines = [
-            shape % ("000000", "\\1a&H50&", "0 600 l 1280 600 1280 720 0 720"),
+            shape % ("000000", "\\1a&H50&", "0 540 l 1280 540 1280 720 0 720"),
             shape % ("606060", "", "60 672 l 1220 672 1220 684 60 684"),
             shape % ("FFDC00", "", "60 672 l %d 672 %d 684 60 684" % (x, x)),
             shape % ("FFFFFF", "", "%d 664 l %d 664 %d 692 %d 692" % (x - 5, x + 5, x + 5, x - 5)),
@@ -321,6 +334,57 @@ class App:
         self.error_text = ""
         self.rects = []
 
+    def icon(self, name, size):
+        cache = self.__dict__.setdefault("_icons", {})
+        key = (name, size)
+        if key not in cache:
+            try:
+                path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "iconos", name + ".png")
+                cache[key] = self.pg.transform.smoothscale(self.pg.image.load(path), (size, size))
+            except Exception:
+                cache[key] = None
+        return cache[key]
+
+    def draw_hints(self, items, x, y, font):
+        """Leyenda inferior: cada elemento es (icono, texto); el icono es el PNG de la carpeta iconos."""
+        size = int(38 * self.s)
+        cy = y + font.get_linesize() // 2
+        for name, label in items:
+            img = self.icon(name, size)
+            if img:
+                self.screen.blit(img, (x, cy - size // 2))
+                x += size + int(8 * self.s)
+            else:
+                label = name.upper() + " " + label
+            txt = font.render(label, True, MUTED)
+            self.screen.blit(txt, (x, y))
+            x += txt.get_width() + int(34 * self.s)
+        return x
+
+    def build_legend(self):
+        """Leyenda para mpv: imagen BGRA que se superpone al vídeo con overlay-add."""
+        pg, s = self.pg, self.s
+        items = [("leftright", "\u00b110 s"), ("updown", "Volumen"), ("r", "-60 s"), ("l", "+60 s"),
+                 ("b", "Pausa"), ("a", "Salir")]
+        font = self.font(24)
+        size, pad, gap = int(40 * s), int(18 * s), int(30 * s)
+        width = 2 * pad + sum(size + int(8 * s) + font.size(t)[0] for _, t in items) + gap * (len(items) - 1)
+        surf = pg.Surface((width, size + 2 * int(8 * s)))
+        surf.fill((10, 10, 22))
+        pg.draw.rect(surf, ACCENT, surf.get_rect(), width=max(2, int(2 * s)))
+        x = pad
+        for name, label in items:
+            img = self.icon(name, size)
+            surf.blit(img, (x, (surf.get_height() - size) // 2))
+            x += size + int(8 * s)
+            txt = font.render(label, True, TEXT)
+            surf.blit(txt, (x, (surf.get_height() - txt.get_height()) // 2))
+            x += txt.get_width() + gap
+        path = os.path.join(BASE_DIR, "leyenda.bgra")
+        with open(path, "wb") as f:
+            f.write(pg.image.tostring(surf, "BGRA"))
+        return path, surf.get_width(), surf.get_height()
+
     def font(self, size, bold=False):
         key = (size, bold)
         if key not in self.fonts:
@@ -427,7 +491,7 @@ class App:
             global LINK
             self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            LINK = MpvLink(MPV_SOCK)
+            LINK = MpvLink(MPV_SOCK, self.build_legend)
         if self.proc and self.quit_again and time.time() - self.quit_at > 0.15:
             self.quit_again = False
             mpv_cmd("quit")  # a veces la primera orden no basta y hace falta repetirla
@@ -609,8 +673,8 @@ class App:
             bar_y = top + int((view - bar_h) * self.scroll / self.max_scroll)
             pg.draw.rect(self.screen, ACCENT, (self.w - int(14 * s), bar_y, int(6 * s), bar_h), border_radius=3)
         f_foot = self.font(21)
-        hint = "Flechas/Cruceta Mover     A / Clic Reproducir     START Actualizar     B Salir"
-        self.screen.blit(f_foot.render(hint, True, MUTED), (m, self.h - int(40 * s)))
+        self.draw_hints([("updownleftright", "Mover"), ("b", "Reproducir"),
+                         ("a", "Salir"), ("start", "Actualizar")], m, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - m - st.get_width(), self.h - int(40 * s)))
         if self.busy or time.time() < self.error_until:
@@ -712,7 +776,7 @@ def main():
                     if e.value[1]:
                         mpv_cmd("add", "volume", 5 * e.value[1])
                 elif e.type == pygame.JOYBUTTONDOWN:
-                    if e.button in (4, 5):
+                    if e.button in (2, 5):
                         mpv_cmd("seek", 60 if e.button == 5 else -60, "relative+keyframes")
                     elif e.button in (0, 7):
                         mpv_cmd("cycle", "pause")

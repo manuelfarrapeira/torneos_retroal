@@ -3641,6 +3641,17 @@ video.shot-thumb {
 .arcade-jugador { text-align: center; font-family: var(--font-pixel); font-size: 12px; padding: 6px 4px; word-break: break-word; }
 .arcade-jugador-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
+/* Leyenda del mando (solo modo kiosco) */
+body.kiosco { padding-bottom: 56px; }
+.kiosk-legend {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; height: 48px;
+  background: #0a0a14; border-top: 2px solid #0ff; box-shadow: 0 -2px 14px rgba(0, 255, 255, 0.3);
+  display: flex; align-items: center; justify-content: center; gap: 28px;
+  font-family: var(--font-pixel); font-size: 12px; color: #9696b9; user-select: none; pointer-events: none;
+}
+.kiosk-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.kiosk-legend-item img { width: 32px; height: 32px; }
+
 /* Teclado en pantalla (solo modo kiosco: ?kiosk=1) */
 body.osk-abierto { padding-bottom: 340px; }
 .osk {

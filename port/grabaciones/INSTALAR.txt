@@ -1,0 +1,44 @@
+PORT "- GRABACIONES -" PARA BATOCERA (v43)
+==========================================
+Lista las partidas grabadas en /userdata/screenshots (share\screenshots) y las reproduce
+con mpv. Cada tarjeta muestra el NOMBRE DEL JUEGO, una IMAGEN (fotograma del vídeo), la
+FECHA y hora de la grabación y la duración. No necesita internet.
+
+CÓMO SABE DE QUÉ JUEGO ES CADA VÍDEO
+  Batocera graba los vídeos con el nombre  <rom>-AAMMDD-HHMMSS.mkv
+  (por ejemplo cninja-261209-100612.mkv). El prefijo es el nombre de la ROM y se busca en los
+  gamelist.xml de /userdata/roms/*/ para obtener el <name> ("Caveman Ninja"). Si no se
+  encuentra, se muestra el nombre de la ROM. La fecha sale del propio nombre del fichero
+  (si el fichero tiene otro formato, de su fecha de modificación).
+  Se leen .mkv, .mp4, .avi y .webm. Requiere ffmpeg/ffprobe y mpv (ya vienen con Batocera).
+
+CONTENIDO
+  instalar.sh                  -> instalador (hace todo lo de abajo)
+  system\retroal-grabaciones\  -> grabaciones.py, mpv-input.conf
+  roms\ports\                  -> "- GRABACIONES - .sh" e images\grabaciones.jpeg (fondo) y grabaciones-vertical.jpeg (carátula)
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-grabaciones (por red a \\BATOCERA\share\,
+   o con un pendrive desde el gestor de archivos de Batocera, F1).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-grabaciones/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-grabaciones/instalar.sh
+3. El instalador copia la aplicación a /userdata/system/retroal-grabaciones, el port y sus
+   imágenes a /userdata/roms/ports, los registra en gamelist.xml (con copia .bak, sin pisar
+   lo que ya exista) y recarga EmulationStation. Se puede ejecutar varias veces.
+4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+   Puedes borrar después la carpeta /userdata/instalador-grabaciones.
+MANDO / TECLADO
+  Lista: agrupada por juego (logo + nombre y tira horizontal de vídeos). Izq/der = vídeos del juego, arriba/abajo = otro juego, rueda del ratón = scroll (con Shift/lateral = tira). D-pad/stick/ratón mover, A o clic = reproducir, X (o Supr) = eliminar el vídeo
+         seleccionado (pide confirmación), B = salir, START/SELECT = recargar.
+  Confirmar borrado: izquierda/derecha elige Cancelar o Eliminar (por defecto Cancelar),
+         A/Enter acepta, B/Esc cancela.
+  Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, botón R (-60 s) / botón L (+60 s), stick arriba/abajo
+         o D-pad volumen, B/SELECT = cerrar vídeo.
+
+NOTAS
+  - La primera vez genera las miniaturas (unos segundos por vídeo); se guardan en
+    /userdata/system/retroal-grabaciones/thumbs y los nombres de juego en juegos.json.
+  - Solo borra un vídeo si lo confirmas explícitamente en el aviso de eliminación.
+  - Las rutas se pueden cambiar con las variables RETROAL_VIDEOS_DIR, RETROAL_ROMS_DIR y
+    RETROAL_GRAB_DIR.

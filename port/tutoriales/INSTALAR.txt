@@ -1,0 +1,33 @@
+PORT "- TUTORIALES -" PARA BATOCERA (v43)
+=========================================
+Muestra la lista de tutoriales
+con miniaturas y reproduce los vídeos de YouTube sin navegador (pygame + mpv + yt-dlp).
+Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
+
+CONTENIDO
+  instalar.sh                  -> instalador (hace todo lo de abajo)
+  system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf
+  system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube)
+  roms\ports\                  -> "- TUTORIALES - .sh" e images\tutoriales.jpeg y tutoriales-vertical.jpeg
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-tutoriales (por red a \\BATOCERA\share\,
+   o con un pendrive desde el gestor de archivos de Batocera, F1).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-tutoriales/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-tutoriales/instalar.sh
+3. El instalador copia la aplicación a /userdata/system/retroal-tutoriales, yt-dlp y deno a
+   /userdata/system/bin (con permisos de ejecución), el port y su imagen a /userdata/roms/ports,
+   lo registra en gamelist.xml (con copia .bak, sin pisar lo que ya exista) y recarga
+   EmulationStation. Se puede ejecutar varias veces.
+4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+   Puedes borrar después la carpeta /userdata/instalador-tutoriales.
+MANDO / TECLADO
+  Lista: D-pad/stick/ratón mover, A o clic = reproducir, B = salir, START/SELECT = recargar.
+  Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, botón R (-60 s) / botón L (+60 s), stick arriba/abajo
+         o D-pad volumen, B/SELECT = cerrar vídeo.
+
+NOTAS
+  - Si yt-dlp deja de reproducir YouTube, actualízalo: /userdata/system/bin/yt-dlp -U
+  - La caché (tutoriales.json y thumbs\) se crea sola en la primera ejecución.
+  - Registro de depuración: /tmp/tut.log (se puede ignorar).

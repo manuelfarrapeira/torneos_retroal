@@ -159,6 +159,69 @@ Ver `ESPECIFICACIONES.md` para el modelo de datos completo (juegos,
 jugadores, parámetros, puntuaciones, torneos/retos/supertorneos) y
 peculiaridades del hosting.
 
+## Batocera y los "ports" (carpeta `port/`)
+
+Cuando el usuario habla de **"Batocera"** se refiere a su consola/máquina
+arcade con Batocera (v43) y EmulationStation, en la red local (hostname
+`batocera`). Cuando habla de **"los ports"** se refiere a los ports de
+Batocera (menú *Ports*, scripts `.sh` en `/userdata/roms/ports/`) que
+muestran contenido de Arcades Retroal. Su código vive en este repositorio,
+en la carpeta `port/` de la raíz, con una subcarpeta por port
+(`port/tutoriales`, `port/torneos`, `port/grabaciones`; al crear uno nuevo, una
+subcarpeta más sin prefijo `port_`). No forman parte de la web (frontend/backend)
+ni se despliegan con `deploy.ps1`.
+
+- **Acceso**: MCP `ssh-batocera` (usuario `root`, SSH puerto 22, host
+  `batocera`; la clave está en la documentación de los ports). Primero hay
+  que abrir sesión con `ssh_connect`. Los ficheros de Batocera están en
+  `/userdata` (también por red en `\\BATOCERA\share`). No hacer cambios en
+  Batocera sin que el usuario lo pida.
+- **Backend que consumen**: la API pública `https://torneos.retroal.com/api/`
+  (`tutoriales.php`, `records.php`, `clasificacion_torneito.php`). Si se
+  cambia una de esas respuestas, hay que comprobar que los ports siguen
+  funcionando.
+- **Stack**: Python 3 + pygame (interfaz con mando), mpv + yt-dlp + deno
+  (vídeo de YouTube) y Firefox flatpak (modo kiosk). Los scripts `.sh` deben
+  tener saltos de línea Linux (LF) y permisos `chmod +x`.
+
+### `port/tutoriales/` — port "- TUTORIALES -"
+Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
+(720p máx., sin descargarlos), sin navegador. Instalación: ver la nota común más abajo.
+- `roms/ports/- TUTORIALES - .sh` (lanzador) e `images/` (carátula)
+  → `/userdata/roms/ports/`
+- `system/retroal-tutoriales/tutoriales.py` (app) y `mpv-input.conf`
+  → `/userdata/system/retroal-tutoriales/`
+- `system/bin/yt-dlp` y `deno` → `/userdata/system/bin/`
+  (si yt-dlp falla con YouTube: `/userdata/system/bin/yt-dlp -U`)
+- Cachés generadas en Batocera: `tutoriales.json`, `thumbs/`; log `/tmp/tut.log`.
+
+### `port/grabaciones/` — port "- GRABACIONES -"
+Lista las grabaciones de partidas de `/userdata/screenshots` (vídeos
+`<rom>-AAMMDD-HHMMSS.mkv`) y las reproduce con mpv. Agrupa los vídeos por juego: cada juego es una fila con su logo (`<marquee>` del
+`gamelist.xml` de `/userdata/roms/*/`) y su nombre (`<name>`), y debajo una tira horizontal
+con scroll lateral de miniaturas pequeñas (fotograma ffmpeg, fecha y duración). Izq/der
+navega por los vídeos de un juego y arriba/abajo cambia de juego. Con X (o Supr) elimina el vídeo seleccionado
+tras un aviso de confirmación (por defecto "Cancelar"). Sin internet.
+Cachés en Batocera: `thumbs/` y `juegos.json`.
+
+**Instalación (los tres ports):** cada carpeta lleva su `instalar.sh` (idempotente; copia la app, el port y sus imágenes, registra el juego en el `gamelist.xml` de Ports con copia `.bak` sin pisar lo existente, y recarga ES) y un `INSTALAR.txt`/`LEEME.txt`. En una Batocera nueva: copiar la carpeta a `/userdata/instalador-<nombre>` y ejecutar `bash /userdata/instalador-<nombre>/instalar.sh`. Si se añade o cambia un fichero de un port, hay que reflejarlo en su `instalar.sh`.
+
+**Leyendas de botones:** la leyenda inferior de las tres apps pygame se dibuja con iconos PNG de los botones (origen: `D:\imagenes-arcade`; a, b, x, start, updown, leftright, updownleftright) guardados en una carpeta `iconos/` junto al `.py` (`port/tutoriales/system/retroal-tutoriales/iconos`, `port/grabaciones/system/retroal-grabaciones/iconos`, `port/torneos/archivos/iconos`) y copiados por cada `instalar.sh`. Se usa el método `draw_hints([(icono, texto), ...], x, y, fuente)` de cada app; para otra leyenda, añadir el PNG a la carpeta `iconos/` del port. En "- WEB TORNEOS -" (Firefox kiosk, `?kiosk=1`) la leyenda la pinta la propia web: `frontend/src/components/common/KioskLegend.jsx` (iconos en `frontend/src/assets/botones/`); debe coincidir con `port/torneos/archivos/torneos.sh.keys` (ratón=joystick, B=clic, Y/X=scroll, L/R=página, START=F5, hotkey+START=salir). Durante la reproducción de vídeo (tutoriales y grabaciones) la leyenda es una imagen BGRA generada por `App.build_legend()` y superpuesta en mpv con `overlay-add` (id 2) junto a la barra de progreso; aparece con la actividad y en pausa.
+
+### `port/torneos/` — instalador de "- WEB TORNEOS -" y "- ULTIMOS RECORDS -"
+Se instala en Batocera copiando la carpeta a `/userdata/instalador-torneos` y
+ejecutando `bash /userdata/instalador-torneos/instalar.sh` (idempotente; hace
+copias `.bak`). Ver `LEEME.txt`.
+- **- WEB TORNEOS -** (`archivos/torneos.sh`, `torneos.sh.keys`, `user.js`):
+  abre `https://torneos.retroal.com/?kiosk=1` en Firefox kiosk (perfil
+  `kiosk-torneos`); la palanca hace de ratón (`VELOCIDAD=0.7`).
+- **- ULTIMOS RECORDS -** (`archivos/ultimos-records.sh` y `.py`): pantalla
+  pygame con los récords de Torneito, Reto y Supertorneos (+ clasificación
+  general de Torneito); se instala en `/userdata/system/retroal-records/`
+  como `records.py`, con caché y refresco cada 10 min.
+- Crea/activa la colección **"Torneos"** en EmulationStation con ambos ports
+  y copia sus imágenes al tema 00-RETROAL-THEME (`archivos/coleccion-Torneos/`).
+
 ## Git / control de versiones
 
 - `.gitignore` excluye: `backend/uploads/`, `frontend/node_modules/`,

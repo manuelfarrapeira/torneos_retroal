@@ -226,6 +226,32 @@ class App:
         self.cover_queue = []
         self.cover_busy = False
 
+    def icon(self, name, size):
+        cache = self.__dict__.setdefault("_icons", {})
+        key = (name, size)
+        if key not in cache:
+            try:
+                path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "iconos", name + ".png")
+                cache[key] = self.pg.transform.smoothscale(self.pg.image.load(path), (size, size))
+            except Exception:
+                cache[key] = None
+        return cache[key]
+
+    def draw_hints(self, items, x, y, font):
+        """Leyenda inferior: cada elemento es (icono, texto); el icono es el PNG de la carpeta iconos."""
+        size = int(38 * self.s)
+        cy = y + font.get_linesize() // 2
+        for name, label in items:
+            img = self.icon(name, size)
+            if img:
+                self.screen.blit(img, (x, cy - size // 2))
+                x += size + int(8 * self.s)
+            else:
+                label = name.upper() + " " + label
+            txt = font.render(label, True, MUTED)
+            self.screen.blit(txt, (x, y))
+            x += txt.get_width() + int(34 * self.s)
+        return x
     def font(self, size, bold=False):
         key = (size, bold)
         if key not in self.fonts:
@@ -504,11 +530,11 @@ class App:
                 pg.draw.rect(self.screen, color, (bx, bar_y, int(6 * s), bar_h), border_radius=3)
 
         f_foot = self.font(21)
-        hint = "← → Sección     ↑ ↓ Desplazar     "
+        hints = [("leftright", "Sección"), ("updown", "Desplazar")]
         if self.split:
-            hint += "A Cambiar columna (%s)     " % ("clasificación" if self.focus == 0 else "récords")
-        hint += "START Actualizar     B Salir"
-        self.screen.blit(f_foot.render(hint, True, MUTED), (margin, self.h - int(40 * s)))
+            hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "récords")))
+        hints += [("a", "Salir"), ("start", "Actualizar")]
+        self.draw_hints(hints, margin, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - margin - st.get_width(), self.h - int(40 * s)))
 

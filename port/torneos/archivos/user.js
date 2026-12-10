@@ -14,3 +14,7 @@ user_pref("browser.gesture.swipe.right", "");
 user_pref("ui.key.menuAccessKeyFocuses", false);
 user_pref("media.autoplay.default", 0);
 user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+// Sin caché: así el kiosco siempre carga la última versión de la web
+user_pref("browser.cache.disk.enable", false);
+user_pref("browser.cache.memory.enable", false);
+user_pref("browser.cache.offline.enable", false);
