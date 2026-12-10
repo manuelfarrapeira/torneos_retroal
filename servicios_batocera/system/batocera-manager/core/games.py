@@ -230,6 +230,20 @@ def capture_game_end():
     return get_session()
 
 
+def cancel_game():
+    """Descarta la partida en curso o pendiente. Los ficheros ya generados no se borran."""
+    session = _read_session()
+    if not session:
+        raise RuntimeError("No hay ninguna partida en curso.")
+    if not session.get("recording_stopped"):
+        try:
+            if recording_status() != "stopped":
+                stop_recording()
+        except Exception as error:
+            print("[Batocera Manager] No se pudo detener la grabación al cancelar:", error)
+    _clear_session()
+
+
 def complete_game(score="", phase="", values=None):
     session = _read_session()
     if not session or session.get("status") != "finishing":

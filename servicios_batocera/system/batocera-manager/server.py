@@ -39,7 +39,7 @@ from api.media import (
 
 from core.games import (
     get_session as get_game_session,
-    start_game, capture_game_end, complete_game
+    start_game, capture_game_end, complete_game, cancel_game
 )
 
 from api.games import get_games, get_game_file, delete_game, get_games_catalog
@@ -342,7 +342,7 @@ class ManagerHandler(BaseHTTPRequestHandler):
         path = parsed.path
         allowed = (
             "/api/screenshot", "/api/record/start", "/api/record/stop",
-            "/api/games/start", "/api/games/finish", "/api/games/complete"
+            "/api/games/start", "/api/games/finish", "/api/games/complete", "/api/games/cancel"
         )
         if path not in allowed:
             send_error(self, 404, "Operación no disponible.")
@@ -400,6 +400,11 @@ class ManagerHandler(BaseHTTPRequestHandler):
             if path == "/api/games/finish":
                 session = capture_game_end()
                 send_json(self, 200, {"success": True, "message": "Captura final realizada. Introduce el resultado.", "session": session})
+                return
+
+            if path == "/api/games/cancel":
+                cancel_game()
+                send_json(self, 200, {"success": True, "message": "Partida cancelada."})
                 return
 
             if path == "/api/games/complete":

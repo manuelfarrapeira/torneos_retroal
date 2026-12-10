@@ -541,3 +541,4 @@ footer span {
 .combo-empty { padding: 12px; color: var(--muted); font-size: 13px; }
 .combo-selected-logo { position: absolute; left: 8px; top: 5px; width: 72px; height: 36px; object-fit: contain; pointer-events: none; }
 .combo.has-logo .text-input { padding-left: 90px; }
+.cancel-game-button { width: 100%; margin-top: 10px; }

@@ -289,6 +289,28 @@ saveButton.addEventListener("click", async () => {
     }
 });
 
+document.querySelectorAll(".cancel-game-button").forEach(button => button.addEventListener("click", async () => {
+    if (busy || !currentSession) return;
+    const confirmed = await confirmAction("¿Cancelar la partida? Se detiene la grabación y se descarta; no se guardará resultado.");
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+        const data = await api("/api/games/cancel", requestOptions());
+        renderSession(null);
+        paramsBox.replaceChildren();
+        paramsKey = null;
+        scoreInput.value = "";
+        phaseInput.value = "";
+        message.textContent = data.message;
+        showToast("Partida cancelada.");
+    } catch (error) {
+        message.textContent = "No se pudo cancelar: " + error.message;
+    } finally {
+        setBusy(false);
+        renderSession(currentSession);
+    }
+}));
+
 function makeButton(symbol, title, callback, danger = false) {
     const button = document.createElement("button");
     button.type = "button";
