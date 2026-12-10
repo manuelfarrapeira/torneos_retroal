@@ -1,0 +1,16 @@
+user_pref("browser.startup.homepage", "https://torneos.retroal.com/");
+user_pref("browser.startup.page", 1);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.link.open_newwindow", 1);
+user_pref("browser.link.open_newwindow.restriction", 0);
+user_pref("dom.disable_open_during_load", true);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.warnOnQuit", false);
+user_pref("browser.translations.automaticallyPopup", false);
+user_pref("browser.gesture.swipe.left", "");
+user_pref("browser.gesture.swipe.right", "");
+user_pref("ui.key.menuAccessKeyFocuses", false);
+user_pref("media.autoplay.default", 0);
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);

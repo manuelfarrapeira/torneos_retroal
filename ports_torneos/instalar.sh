@@ -1,0 +1,229 @@
+#!/bin/bash
+# Instala los ports de Arcades Retroal y los añade a la colección Torneos:
+#  - "- WEB TORNEOS -" (web de torneos en modo kiosk con Firefox)
+#  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
+# Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
+#   bash /userdata/instalador-torneos/instalar.sh
+set -e
+
+ORIGEN="$(cd "$(dirname "$0")" && pwd)/archivos"
+NOMBRE="- WEB TORNEOS - "
+NOMBRE2="- ULTIMOS RECORDS - "
+RECORDS_DIR=/userdata/system/retroal-records
+PORTS=/userdata/roms/ports
+FF_ID=org.mozilla.firefox
+FF_CONFIG=/userdata/saves/flatpak/data/.var/app/$FF_ID/config/mozilla/firefox
+PERFIL=kiosk-torneos
+ES_API=http://127.0.0.1:1234
+ES_CONFIG=/userdata/system/configs/emulationstation
+COLECCION=Torneos
+TEMAS=/userdata/themes
+
+paso() { echo; echo "==> $*"; }
+copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+
+paso "Comprobando Firefox (flatpak)"
+if flatpak info $FF_ID >/dev/null 2>&1; then
+  echo "Firefox ya instalado"
+else
+  flatpak install -y --system flathub $FF_ID
+fi
+
+paso "Copiando script, mapeo de mandos e imágenes"
+mkdir -p "$PORTS/images"
+copiar_texto "$ORIGEN/torneos.sh" "$PORTS/${NOMBRE}.sh"
+chmod 755 "$PORTS/${NOMBRE}.sh"
+copiar_texto "$ORIGEN/torneos.sh.keys" "$PORTS/${NOMBRE}.sh.keys"
+chmod 644 "$PORTS/${NOMBRE}.sh.keys"
+cp "$ORIGEN/clasificacion-torneos.jpg" "$ORIGEN/caratula-torneos.jpg" "$PORTS/images/"
+
+paso "Instalando el port \"$NOMBRE2\" (pantalla propia, sin navegador)"
+mkdir -p "$RECORDS_DIR"
+copiar_texto "$ORIGEN/ultimos-records.py" "$RECORDS_DIR/records.py"
+chmod 755 "$RECORDS_DIR/records.py"
+copiar_texto "$ORIGEN/ultimos-records.sh" "$PORTS/${NOMBRE2}.sh"
+chmod 755 "$PORTS/${NOMBRE2}.sh"
+cp "$ORIGEN/ultimos-records-horizontal.jpeg" "$ORIGEN/ultimos-records-vertical.jpeg" "$PORTS/images/"
+
+paso "Creando perfil de Firefox '$PERFIL'"
+mkdir -p "$FF_CONFIG/$PERFIL"
+copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
+INI="$FF_CONFIG/profiles.ini"
+if [ ! -f "$INI" ]; then
+  printf '[General]\nStartWithLastProfile=1\nVersion=2\n' > "$INI"
+fi
+if grep -q "^Path=$PERFIL\s*$" "$INI"; then
+  echo "El perfil ya estaba registrado"
+else
+  cp "$INI" "$INI.bak"
+  N=0
+  while grep -q "^\[Profile$N\]" "$INI"; do N=$((N+1)); done
+  printf '\n[Profile%s]\nName=%s\nIsRelative=1\nPath=%s\n' "$N" "$PERFIL" "$PERFIL" >> "$INI"
+fi
+
+paso "Añadiendo el juego al gamelist.xml de Ports"
+ES_ACTIVO=0
+curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
+# Si EmulationStation está abierto, recargar primero para que guarde sus cambios pendientes
+# y no sobrescriba después lo que escribamos.
+if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
+[ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" <<'EOF'
+import os, sys
+import xml.etree.ElementTree as ET
+ruta, nombre1, nombre2 = sys.argv[1:4]
+juegos = [
+    (nombre1, "Web oficial de los torneos de Arcades Retroal: consulta las clasificaciones, récords, retos y torneos de los jugadores.",
+     "./images/clasificacion-torneos.jpg", "./images/caratula-torneos.jpg"),
+    (nombre2, "Últimos récords de Arcades Retroal: Torneito, Reto y Supertorneos, con la tabla de cada juego.",
+     "./images/ultimos-records-horizontal.jpeg", "./images/ultimos-records-vertical.jpeg"),
+]
+if os.path.exists(ruta):
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+else:
+    raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+for nombre, desc, imagen, caratula in juegos:
+    datos = [
+        ("name", nombre),
+        ("desc", desc),
+        ("image", imagen),
+        ("thumbnail", caratula),
+        ("boxart", caratula),
+        ("developer", "Arcades Retroal"),
+        ("releasedate", "20260101T000000"),
+        ("region", "es"),
+        ("lang", "es"),
+    ]
+    path = "./" + nombre + ".sh"
+    juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
+    if juego is None:
+        juego = ET.SubElement(raiz, "game")
+        ET.SubElement(juego, "path").text = path
+    for etiqueta, valor in datos:
+        for e in juego.findall(etiqueta):
+            juego.remove(e)
+        ET.SubElement(juego, etiqueta).text = valor
+    print("Juego registrado:", path)
+ET.indent(arbol, space="\t")
+arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+EOF
+
+COLECCION_REAL=$COLECCION
+CAMBIO_AJUSTES=0
+ESTADO=$(mktemp)
+
+paso_coleccion() {
+paso "Colección '$COLECCION'"
+mkdir -p "$ES_CONFIG/collections"
+# Reutilizar la colección si ya existe aunque esté escrita con otras mayúsculas/minúsculas
+CFG=$(find "$ES_CONFIG/collections" -maxdepth 1 -iname "custom-$COLECCION.cfg" | head -1)
+if [ -z "$CFG" ]; then
+  CFG="$ES_CONFIG/collections/custom-$COLECCION.cfg"
+  : > "$CFG"
+  echo "Colección creada"
+fi
+COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
+for JUEGO in "$NOMBRE" "$NOMBRE2"; do
+  ENLACE="./roms/ports/${JUEGO}.sh"
+  if grep -qxF "$ENLACE" "$CFG"; then
+    echo "'$JUEGO' ya estaba en la colección"
+  else
+    [ -s "$CFG" ] && [ -n "$(tail -c1 "$CFG")" ] && echo >> "$CFG"
+    echo "$ENLACE" >> "$CFG"
+    echo "'$JUEGO' añadido a la colección"
+  fi
+done
+
+CAMBIO_AJUSTES=$(python3 - "$ES_CONFIG/es_settings.cfg" "$COLECCION_REAL" <<'EOF'
+import os, sys
+import xml.etree.ElementTree as ET
+ruta, coleccion = sys.argv[1], sys.argv[2]
+if os.path.exists(ruta):
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+else:
+    raiz = ET.Element("config"); arbol = ET.ElementTree(raiz)
+nodo = next((n for n in raiz.findall("string") if n.get("name") == "CollectionSystemsCustom"), None)
+if nodo is None:
+    nodo = ET.SubElement(raiz, "string", name="CollectionSystemsCustom", value="")
+actuales = [c for c in nodo.get("value", "").split(",") if c]
+if coleccion in actuales:
+    print(0)
+else:
+    if os.path.exists(ruta):
+        import shutil, time
+        shutil.copy(ruta, ruta + ".bak-" + time.strftime("%Y%m%d%H%M%S"))
+    nodo.set("value", ",".join(actuales + [coleccion]))
+    ET.indent(arbol, space="\t")
+    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+    print(1)
+EOF
+)
+[ "$CAMBIO_AJUSTES" = 1 ] && echo "Colección activada en EmulationStation" || echo "La colección ya estaba activada"
+printf 'COLECCION_REAL=%q; CAMBIO_AJUSTES=%q\n' "$COLECCION_REAL" "$CAMBIO_AJUSTES" > "$ESTADO"
+}
+
+paso_imagenes_tema() {
+TEMA=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' "$ES_CONFIG/es_settings.cfg" 2>/dev/null | head -n1)
+TEMA_DIR="$TEMAS/$TEMA"
+paso "Imágenes de la colección en el tema activo (${TEMA:-predeterminado})"
+# Las imágenes siguen la estructura de 00-RETROAL-THEME (art/logos, system/infos...);
+# solo se copian si el tema activo está en /userdata/themes y usa esa misma estructura.
+if [ -z "$TEMA" ] || [ ! -d "$TEMA_DIR" ]; then
+  echo "AVISO: el tema activo no está en $TEMAS (tema del sistema); no se copian las imágenes de la colección."
+elif [ ! -d "$TEMA_DIR/art/logos" ] || [ ! -d "$TEMA_DIR/system/infos" ]; then
+  echo "AVISO: el tema '$TEMA' no usa la estructura de 00-RETROAL-THEME; no se copian las imágenes de la colección."
+else
+  ART="$ORIGEN/coleccion-Torneos"
+  for variante in Torneos torneos custom-Torneos custom-torneos; do
+    for sub in logos wheel/ovalcustom consoles figurines controllers2; do
+      mkdir -p "$TEMA_DIR/art/$sub"
+      cp "$ART/art/$sub/Torneos.png" "$TEMA_DIR/art/$sub/$variante.png"
+    done
+    mkdir -p "$TEMA_DIR/art/controllers" "$TEMA_DIR/system/infos" "$TEMA_DIR/system/$variante"
+    cp "$ART/art/controllers/Torneos.svg" "$TEMA_DIR/art/controllers/$variante.svg"
+    cp "$ART/system/infos/Torneos.xml" "$TEMA_DIR/system/infos/$variante.xml"
+    cp "$ART/system/Torneos/"* "$TEMA_DIR/system/$variante/"
+  done
+  echo "Imágenes copiadas en $TEMA"
+fi
+}
+
+# La colección y las imágenes del tema son opcionales: si fallan, el juego ya está
+# instalado en Ports y la instalación continúa.
+FALLOS=""
+opcional() {
+  set +e
+  ( set -e; "$2" )
+  local rc=$?
+  set -e
+  if [ $rc != 0 ]; then
+    echo "AVISO: no se pudo completar: $1. Los juegos siguen instalados en Ports."
+    FALLOS="$FALLOS $1;"
+  fi
+}
+opcional "la colección" paso_coleccion
+[ -s "$ESTADO" ] && . "$ESTADO"
+rm -f "$ESTADO"
+opcional "las imágenes de la colección" paso_imagenes_tema
+
+if [ $ES_ACTIVO = 1 ]; then
+  paso "Recargando la lista de juegos de EmulationStation"
+  curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
+fi
+
+if [ -z "$FALLOS" ]; then
+  paso "Instalación completada. Busca '${NOMBRE}' y '${NOMBRE2}' en Ports y en la colección '$COLECCION_REAL'."
+else
+  paso "Instalación completada con avisos. Busca '${NOMBRE}' y '${NOMBRE2}' en Ports. Falló:$FALLOS revisa los mensajes de arriba."
+fi
+
+if [ "$CAMBIO_AJUSTES" = 1 ] && [ $ES_ACTIVO = 1 ]; then
+  echo
+  echo "Para que aparezca la colección hay que reiniciar EmulationStation."
+  RESP=s
+  if [ -t 0 ]; then read -r -p "¿Reiniciar EmulationStation ahora? [S/n] " RESP; fi
+  case "$RESP" in
+    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation." ;;
+    *) batocera-es-swissknife --restart >/dev/null 2>&1 & ;;
+  esac
+fi

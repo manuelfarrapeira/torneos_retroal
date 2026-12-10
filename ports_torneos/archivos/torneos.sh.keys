@@ -1,0 +1,106 @@
+{
+    "actions_player1": [
+        {
+            "trigger": "joystick1",
+            "type": "mouse"
+        },
+        {
+            "trigger": "b",
+            "type": "key",
+            "target": "BTN_LEFT"
+        },
+        {
+            "trigger": "a",
+            "type": "key",
+            "target": "BTN_LEFT"
+        },
+        {
+            "trigger": "y",
+            "type": "exec",
+            "target": "DISPLAY=:0 xdotool click --repeat 3 --delay 10 4 &"
+        },
+        {
+            "trigger": "x",
+            "type": "exec",
+            "target": "DISPLAY=:0 xdotool click --repeat 3 --delay 10 5 &"
+        },
+        {
+            "trigger": "pageup",
+            "type": "key",
+            "target": "KEY_PAGEUP"
+        },
+        {
+            "trigger": "pagedown",
+            "type": "key",
+            "target": "KEY_PAGEDOWN"
+        },
+        {
+            "trigger": "start",
+            "type": "key",
+            "target": "KEY_F5"
+        },
+        {
+            "trigger": [
+                "hotkey",
+                "start"
+            ],
+            "type": "key",
+            "target": [
+                "KEY_LEFTALT",
+                "KEY_F4"
+            ]
+        }
+    ],
+    "actions_player2": [
+        {
+            "trigger": "joystick1",
+            "type": "mouse"
+        },
+        {
+            "trigger": "b",
+            "type": "key",
+            "target": "BTN_LEFT"
+        },
+        {
+            "trigger": "a",
+            "type": "key",
+            "target": "BTN_LEFT"
+        },
+        {
+            "trigger": "y",
+            "type": "exec",
+            "target": "DISPLAY=:0 xdotool click --repeat 3 --delay 10 4 &"
+        },
+        {
+            "trigger": "x",
+            "type": "exec",
+            "target": "DISPLAY=:0 xdotool click --repeat 3 --delay 10 5 &"
+        },
+        {
+            "trigger": "pageup",
+            "type": "key",
+            "target": "KEY_PAGEUP"
+        },
+        {
+            "trigger": "pagedown",
+            "type": "key",
+            "target": "KEY_PAGEDOWN"
+        },
+        {
+            "trigger": "start",
+            "type": "key",
+            "target": "KEY_F5"
+        },
+        {
+            "trigger": [
+                "hotkey",
+                "start"
+            ],
+            "type": "key",
+            "target": [
+                "KEY_LEFTALT",
+                "KEY_F4"
+            ]
+        }
+    ]
+}

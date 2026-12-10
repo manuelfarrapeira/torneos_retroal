@@ -1,0 +1,34 @@
+PORT "- TUTORIALES -" PARA BATOCERA (v43)
+=========================================
+Muestra la lista de tutoriales
+con miniaturas y reproduce los vídeos de YouTube sin navegador (pygame + mpv + yt-dlp).
+Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
+
+CONTENIDO (las carpetas coinciden con /userdata de Batocera)
+  system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf
+  system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube)
+  roms\ports\                  -> "- TUTORIALES - .sh" e images\"- TUTORIALES - -image.png"
+                                  (la imagen la detecta EmulationStation sola, sin gamelist)
+
+INSTALACIÓN (por SSH/SFTP o red \\BATOCERA\share; usuario root, clave linux)
+1. Copia las carpetas a /userdata respetando rutas:
+     system\retroal-tutoriales -> /userdata/system/retroal-tutoriales
+     system\bin\yt-dlp, deno   -> /userdata/system/bin/
+     roms\ports\*              -> /userdata/roms/ports/
+2. Permisos de ejecución (por SSH):
+     chmod +x /userdata/system/bin/yt-dlp /userdata/system/bin/deno
+     chmod +x "/userdata/roms/ports/- TUTORIALES - .sh"
+   (Si el .sh da error de saltos de línea: sed -i 's/\r$//' "/userdata/roms/ports/- TUTORIALES - .sh")
+3. Reinicia ES (o Menú > Ajustes de juego > Actualizar listas de juegos). El port
+   aparece en Ports como "- TUTORIALES -". Si no se ve la imagen, asígnala desde
+   ES: editar metadatos del juego > imagen.
+
+MANDO / TECLADO
+  Lista: D-pad/stick/ratón mover, A o clic = reproducir, B = salir, START/SELECT = recargar.
+  Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, LB/RB ±60 s, stick arriba/abajo
+         o D-pad volumen, B/SELECT = cerrar vídeo.
+
+NOTAS
+  - Si yt-dlp deja de reproducir YouTube, actualízalo: /userdata/system/bin/yt-dlp -U
+  - La caché (tutoriales.json y thumbs\) se crea sola en la primera ejecución.
+  - Registro de depuración: /tmp/tut.log (se puede ignorar).

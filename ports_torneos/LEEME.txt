@@ -1,0 +1,61 @@
+INSTALADOR TORNEOS (Arcades Retroal) PARA BATOCERA
+===================================================
+
+Qué instala
+-----------
+- Port "- WEB TORNEOS -" en Ports (abre https://torneos.retroal.com/?kiosk=1
+  en Firefox a pantalla completa, sin barra de direcciones).
+- Port "- ULTIMOS RECORDS -" en Ports: pantalla propia (pygame, sin navegador) que descarga
+  https://torneos.retroal.com/api/records.php y muestra los récords de Torneito, Reto y
+  Supertorneos como tablas (jugador, puntos, fase..., fecha). En Torneito muestra además, a la izquierda,
+  la clasificación general (https://torneos.retroal.com/api/clasificacion_torneito.php). Se maneja con ← → (sección),
+  ↑ ↓ (desplazar), START (actualizar) y B (salir). Guarda una copia en caché por si no hay red.
+  El programa se instala en /userdata/system/retroal-records/ y usa su propia carátula y fondo.
+- Mapeo de los mandos (palanca = ratón, b/a = clic, y/x = rueda, pageup/pagedown = página,
+  START = recargar F5, HOTKEY+START = salir).
+- Perfil de Firefox "kiosk-torneos".
+- Imagen de fondo, carátula y datos del juego (desarrollador, año, región, descripción).
+- Colección "Torneos": la crea si no existe, añade los dos ports y la activa en EmulationStation.
+- Imágenes de la colección (logo, wheel, consola, figurín, mandos, fondos e info) en el
+  tema activo de EmulationStation, si está en /userdata/themes y tiene la misma estructura
+  que 00-RETROAL-THEME (carpetas art/logos y system/infos). Con otros temas, como el
+  predeterminado (carbon), avisa y no copia nada: la colección funciona igual, pero
+  sin esas imágenes.
+- Si falta Firefox (flatpak), lo instala desde flathub (necesita internet).
+
+Cómo usarlo en una Batocera nueva
+---------------------------------
+Se hace desde la propia Batocera con un teclado conectado.
+
+1. Copia la carpeta "instalador-torneos" completa a la partición SHARE de Batocera,
+   de forma que quede en /userdata/instalador-torneos. Por ejemplo:
+   - Por red desde Windows: a \\BATOCERA\share\
+   - O con un pendrive, desde el gestor de archivos de Batocera (paso 2).
+2. En batocera pulsa F1 para abrir el gestor de archivos.
+3. En el menú del gestor de archivos abre un terminal (Herramientas > Abrir terminal).
+4. Escribe y pulsa Enter:
+       bash /userdata/instalador-torneos/instalar.sh
+5. Cuando termine verás "Instalación completada". Si ha creado o activado la colección
+   Torneos, preguntará si quieres reiniciar EmulationStation (necesario para que aparezca):
+   pulsa Enter para reiniciar. Si no, cierra el terminal y el gestor de archivos.
+6. Si el juego no aparece en Ports: Menú > Configuración de juegos > Actualizar lista de juegos.
+
+Se puede ejecutar varias veces sin problema (no duplica nada). Antes de tocar
+gamelist.xml, profiles.ini y es_settings.cfg guarda una copia de seguridad (.bak).
+
+Contenido
+---------
+instalar.sh                       Script de instalación
+archivos\torneos.sh               Script del port (velocidad del puntero: VELOCIDAD=0.7)
+archivos\torneos.sh.keys          Mapeo de mandos (pad2key)
+archivos\user.js                  Ajustes del perfil kiosk de Firefox
+archivos\ultimos-records.sh         Script del port - ULTIMOS RECORDS -
+archivos\ultimos-records.py         Programa (pygame) que muestra los récords
+archivos\ultimos-records-*.jpeg     Imagen horizontal (fondo) y vertical (carátula) de ULTIMOS RECORDS
+archivos\clasificacion-torneos.jpg  Imagen de fondo (hueco de los gameplays)
+archivos\caratula-torneos.jpg       Carátula (box)
+archivos\coleccion-Torneos\         Imágenes de la colección Torneos para el tema
+                                    (se copian como Torneos, torneos, custom-Torneos y custom-torneos)
+
+Si editas algún archivo desde Windows no pasa nada con los saltos de línea:
+el instalador los convierte a formato Linux.

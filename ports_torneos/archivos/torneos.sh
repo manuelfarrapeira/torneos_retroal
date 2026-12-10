@@ -1,0 +1,28 @@
+#!/bin/bash
+# Velocidad del puntero movido con la palanca (1.0 = normal, menor = más lento)
+VELOCIDAD=0.7
+
+export DISPLAY="${DISPLAY:-:0}"
+
+punteros_evmapy() {
+  xinput list 2>/dev/null | grep -E 'evmapy.*slave +pointer' | grep -o 'id=[0-9]*' | cut -d= -f2
+}
+
+(
+  for i in $(seq 1 15); do
+    for id in $(punteros_evmapy); do
+      xinput set-prop "$id" "libinput Accel Profile Enabled" 0 1 0 2>/dev/null
+      xinput set-prop "$id" "Coordinate Transformation Matrix" $VELOCIDAD 0 0 0 $VELOCIDAD 0 0 0 1 2>/dev/null
+    done
+    sleep 1
+  done
+) &
+AJUSTE_PID=$!
+
+flatpak run org.mozilla.firefox --no-remote -P kiosk-torneos --kiosk "https://torneos.retroal.com/?kiosk=1"
+
+kill $AJUSTE_PID 2>/dev/null
+for id in $(punteros_evmapy); do
+  xinput set-prop "$id" "libinput Accel Profile Enabled" 1 0 0 2>/dev/null
+  xinput set-prop "$id" "Coordinate Transformation Matrix" 1 0 0 0 1 0 0 0 1 2>/dev/null
+done
