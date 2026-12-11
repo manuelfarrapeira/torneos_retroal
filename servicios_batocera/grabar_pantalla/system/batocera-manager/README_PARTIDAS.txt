@@ -5,8 +5,8 @@ INSTALACIÓN
 2. Descomprime el contenido de este ZIP en /userdata/system/, conservando la carpeta batocera-manager.
 3. Comprueba que se han sobrescrito server.py, config.py, web/index.html, web/style.css y web/js/app.js, y que se han añadido los nuevos archivos.
 4. Reinicia el servicio desde el menú de Batocera o por SSH:
-   /userdata/system/service/batocera_manager stop
-   /userdata/system/service/batocera_manager start
+   /userdata/system/services/grabacion_pantalla stop
+   /userdata/system/services/grabacion_pantalla start
 5. Abre la web y recárgala completamente en el móvil (si hace falta, cierra y vuelve a abrir la pestaña).
 
 ARCHIVOS NUEVOS

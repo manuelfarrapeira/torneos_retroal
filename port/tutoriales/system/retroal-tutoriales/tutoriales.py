@@ -13,7 +13,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-API_URL = "https://torneos.retroal.com/api/tutoriales.php"
+API_URL = "https://codefm.synology.me/administrador_batocera/api/tutoriales.php"
 BASE_DIR = os.environ.get("RETROAL_TUT_DIR", "/userdata/system/retroal-tutoriales")
 CACHE_FILE = os.path.join(BASE_DIR, "tutoriales.json")
 THUMB_DIR = os.path.join(BASE_DIR, "thumbs")

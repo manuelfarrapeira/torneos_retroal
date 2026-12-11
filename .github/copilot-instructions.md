@@ -226,14 +226,17 @@ copias `.bak`). Ver `LEEME.txt`.
 
 Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y
 "Partidas" de torneo. La copia fuente en el repo está en
-`servicios_batocera/system/batocera-manager/` (código) y
-`servicios_batocera/system/services/batocera_manager` (script de servicio); en Batocera
+`servicios_batocera/grabar_pantalla/system/batocera-manager/` (código) y
+`servicios_batocera/grabar_pantalla/system/services/grabacion_pantalla` (script de servicio);
+`servicios_batocera/grabar_pantalla/` es además el paquete instalable (lleva `instalar.sh`
+e `INSTALAR.txt`; se comprime en un `.rar` con la carpeta `grabar_pantalla` y se publica en
+la pestaña Servicios del `gestor_batocera`). En Batocera
 viven en `/userdata/system/batocera-manager/` y
-`/userdata/system/services/batocera_manager` (`\\BATOCERA\share\system\...`).
+`/userdata/system/services/grabacion_pantalla` (`\\BATOCERA\share\system\...`).
 
-**Regla de trabajo:** cualquier cambio sobre este servicio se hace PRIMERO en `servicios_batocera/` y DESPUÉS se copia a Batocera (SMB `\\BATOCERA\share\system\...`).
+**Regla de trabajo:** cualquier cambio sobre este servicio se hace PRIMERO en `servicios_batocera/grabar_pantalla/` y DESPUÉS se instala en Batocera para probarlo (copiando la carpeta a `/userdata/instalador-grabar_pantalla` y ejecutando su `instalar.sh`, o copiando a SMB `\\BATOCERA\share\system\...`).
 Nunca editar solo en Batocera. Tras copiar código Python reiniciar con
-`bash /userdata/system/services/batocera_manager stop` y luego `start` por SSH
+`bash /userdata/system/services/grabacion_pantalla stop` y luego `start` por SSH
 (`ssh-batocera`); los cambios en `web/` solo necesitan recargar la página.
 No sobrescribir ni versionar el estado de runtime de Batocera
 (`game_session.json`, `batocera_manager.pid`, `logs/`, `juegos_catalogo.json`,

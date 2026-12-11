@@ -1,0 +1,26 @@
+SERVICIO "BATOCERA MANAGER" (grabar partidas) - Arcades Retroal
+================================================================
+Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y
+"Partidas" de torneo.
+
+Contenido del paquete:
+  instalar.sh                       instalador (idempotente)
+  system/batocera-manager/          aplicacion  -> /userdata/system/batocera-manager
+  system/services/grabacion_pantalla script del servicio -> /userdata/system/services
+
+Que hace instalar.sh:
+  1. Para el servicio si estaba en marcha.
+  2. Copia la aplicacion y el script del servicio (con saltos de linea LF).
+     No toca el estado de runtime: game_session.json, juegos_catalogo.json, logs.
+  3. Activa el servicio (batocera-services enable grabacion_pantalla) y lo arranca.
+
+Instalacion:
+  - Desde el instalador de Retroal (pestana SERVICIOS), con el .rar de este paquete
+    subido al gestor_batocera; o
+  - A mano: copiar esta carpeta a /userdata/instalador-grabar_pantalla y ejecutar
+    bash /userdata/instalador-grabar_pantalla/instalar.sh
+
+Para crear el .rar: comprimir la carpeta "grabar_pantalla" (debe quedar
+grabar_pantalla/instalar.sh dentro del rar).
+
+Despues: abrir http://<ip-de-batocera>:8080
