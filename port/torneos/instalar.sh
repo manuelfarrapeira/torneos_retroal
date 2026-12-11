@@ -136,6 +136,22 @@ for JUEGO in "$NOMBRE" "$NOMBRE2"; do
   fi
 done
 
+# Juegos arcade de la colección: solo se añaden los que existen en esta Batocera.
+LISTA="$ORIGEN/juegos-torneos.txt"
+if [ -f "$LISTA" ]; then
+  ANADIDOS=0; OMITIDOS=0
+  while IFS= read -r ENLACE || [ -n "$ENLACE" ]; do
+    ENLACE=$(printf '%s' "$ENLACE" | tr -d '\r')
+    [ -z "$ENLACE" ] && continue
+    if [ ! -f "/userdata/${ENLACE#./}" ]; then OMITIDOS=$((OMITIDOS+1)); continue; fi
+    grep -qxF "$ENLACE" "$CFG" && continue
+    [ -s "$CFG" ] && [ -n "$(tail -c1 "$CFG")" ] && echo >> "$CFG"
+    echo "$ENLACE" >> "$CFG"
+    ANADIDOS=$((ANADIDOS+1))
+  done < "$LISTA"
+  echo "Juegos añadidos a la colección: $ANADIDOS (sin la ROM, omitidos: $OMITIDOS)"
+fi
+
 CAMBIO_AJUSTES=$(python3 - "$ES_CONFIG/es_settings.cfg" "$COLECCION_REAL" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET

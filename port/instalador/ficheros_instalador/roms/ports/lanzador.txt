@@ -1,0 +1,5 @@
+#!/bin/bash
+# Descarga e instala los ports de Arcades Retroal publicados en https://torneos.retroal.com/api/info_ports.php
+export DISPLAY="${DISPLAY:-:0}"
+export SDL_VIDEODRIVER=x11
+exec python3 /userdata/system/retroal-instalador/instalador.py
