@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Instalador de ports de Arcades Retroal para Batocera.
+"""Instalador de Arcades Retroal para Batocera.
 
-Consulta https://torneos.retroal.com/api/info_ports.php, muestra los ports
-disponibles y, al elegir uno, descarga su .rar, lo descomprime y ejecuta el
-instalar.sh que lleva dentro. Si el paquete no trae instalar.sh, muestra un error.
+Tiene 3 pestañas (ports, scripts y servicios) que se rellenan consultando
+https://codefm.synology.me/administrador_batocera/api/info_<pestaña>.php.
+- Ports y servicios: descarga el .rar, lo descomprime y ejecuta el instalar.sh
+  que lleva dentro (si falta, muestra un error).
+- Scripts: descarga el .rar, lo descomprime y copia su contenido a roms/scripts.
 """
 import json
 import os
@@ -15,8 +17,15 @@ import time
 import urllib.request
 from urllib.parse import urlparse
 
-API_URL = os.environ.get("RETROAL_PORTS_API", "https://torneos.retroal.com/api/info_ports.php")
-ALLOWED_HOST = urlparse(API_URL).hostname
+API_BASE = os.environ.get("RETROAL_API_BASE", "https://codefm.synology.me/administrador_batocera/api/")
+ALLOWED_HOST = urlparse(API_BASE).hostname
+# (clave, nombre en la pestaña, API, texto cuando no hay elementos)
+TABS = [
+    ("ports", "PORTS", "info_ports.php", "No hay ports disponibles"),
+    ("scripts", "SCRIPTS", "info_scripts.php", "No hay scripts disponibles"),
+    ("servicios", "SERVICIOS", "info_servicios.php", "No hay servicios disponibles"),
+]
+SCRIPTS_DIR = os.environ.get("RETROAL_SCRIPTS_DIR", "/userdata/roms/scripts")
 BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalador")
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
@@ -38,8 +47,8 @@ class InstallError(Exception):
     pass
 
 
-def fetch_ports():
-    req = urllib.request.Request(API_URL, headers={"User-Agent": "retroal-instalador"})
+def fetch_ports(api):
+    req = urllib.request.Request(API_BASE + api, headers={"User-Agent": "retroal-instalador"})
     with urllib.request.urlopen(req, timeout=20) as r:
         data = json.loads(r.read().decode("utf-8"))
     if not isinstance(data, list):
@@ -91,6 +100,41 @@ def find_installer(root):
     return best[1] if best else None
 
 
+def reload_games():
+    """Pide a EmulationStation que recargue las listas de juegos."""
+    try:
+        urllib.request.urlopen("http://127.0.0.1:1234/reloadgames", timeout=10).read()
+        return True
+    except Exception:
+        return False
+
+
+def content_root(root):
+    """Si el rar solo trae una carpeta, el contenido real está dentro de ella."""
+    entries = os.listdir(root)
+    if len(entries) == 1 and os.path.isdir(os.path.join(root, entries[0])):
+        return os.path.join(root, entries[0])
+    return root
+
+
+def copy_scripts(root, dest):
+    """Copia el contenido de root a dest (sobrescribiendo) y devuelve los nombres copiados."""
+    os.makedirs(dest, exist_ok=True)
+    names = []
+    for name in sorted(os.listdir(root)):
+        src, dst = os.path.join(root, name), os.path.join(dest, name)
+        if os.path.isdir(src):
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, dst)
+        names.append(name)
+    for dirpath, _dirs, files in os.walk(dest):
+        for name in files:
+            if name.endswith(".sh"):
+                os.chmod(os.path.join(dirpath, name), 0o755)
+    return names
+
+
 class App:
     def __init__(self, pg, screen):
         self.pg = pg
@@ -98,10 +142,8 @@ class App:
         self.w, self.h = screen.get_size()
         self.s = self.h / 1080.0
         self.fonts = {}
-        self.ports = []
-        self.sel = 0
-        self.scroll = 0.0
-        self.status = "Consultando los ports disponibles…"
+        self.tab = 0
+        self.lists = [{"items": [], "sel": 0, "scroll": 0.0, "status": "Consultando…"} for _ in TABS]
         self.mode = "list"  # list | install
         self.log = []
         self.progress = None  # 0..1 o None
@@ -110,6 +152,31 @@ class App:
         self.started = 0.0
         self.lock = threading.Lock()
         self.rects = []
+        self.tab_rects = []
+
+    @property
+    def ports(self):
+        return self.lists[self.tab]["items"]
+
+    @property
+    def sel(self):
+        return self.lists[self.tab]["sel"]
+
+    @sel.setter
+    def sel(self, v):
+        self.lists[self.tab]["sel"] = v
+
+    @property
+    def scroll(self):
+        return self.lists[self.tab]["scroll"]
+
+    @scroll.setter
+    def scroll(self, v):
+        self.lists[self.tab]["scroll"] = v
+
+    @property
+    def status(self):
+        return self.lists[self.tab]["status"]
 
     def font(self, size, bold=False):
         key = (size, bold)
@@ -160,19 +227,21 @@ class App:
 
     # --- datos ---
     def load(self):
-        def work():
+        def work(idx):
             try:
-                ports = fetch_ports()
+                items = fetch_ports(TABS[idx][2])
                 with self.lock:
-                    self.ports = ports
-                    self.sel = 0
-                    self.scroll = 0.0
-                    self.status = "" if ports else "No hay ports disponibles"
+                    self.lists[idx] = {"items": items, "sel": 0, "scroll": 0.0,
+                                       "status": "" if items else TABS[idx][3]}
             except Exception as e:
                 with self.lock:
-                    self.ports = []
-                    self.status = "No se pudo consultar el servidor: %s" % e
-        threading.Thread(target=work, daemon=True).start()
+                    self.lists[idx] = {"items": [], "sel": 0, "scroll": 0.0,
+                                       "status": "No se pudo consultar el servidor: %s" % e}
+        for i in range(len(TABS)):
+            threading.Thread(target=work, args=(i,), daemon=True).start()
+
+    def change_tab(self, d):
+        self.tab = (self.tab + d) % len(TABS)
 
     def say(self, text):
         with self.lock:
@@ -187,9 +256,9 @@ class App:
         self.started = time.time()
         self.mode = "install"
         self.log, self.state, self.progress = [], "", None
-        threading.Thread(target=self.install, args=(port,), daemon=True).start()
+        threading.Thread(target=self.install, args=(port, TABS[self.tab][0]), daemon=True).start()
 
-    def install(self, port):
+    def install(self, port, kind):
         work = os.path.join(TMP_DIR, str(port.get("id") or "port"))
         try:
             check_url(port["enlace"])
@@ -216,6 +285,19 @@ class App:
             dest = os.path.join(work, "contenido")
             extract(rar, dest)
             fix_line_endings(dest)
+            if kind == "scripts":
+                root = content_root(dest)
+                if not os.listdir(root):
+                    raise InstallError("El paquete '%s' está vacío" % port["titulo"])
+                self.say("Copiando a %s…" % SCRIPTS_DIR)
+                for name in copy_scripts(root, SCRIPTS_DIR):
+                    self.say("  " + name)
+                self.say("Actualizando la lista de juegos…")
+                self.say("Lista de juegos actualizada" if reload_games() else
+                         "No se pudo actualizar la lista (Menú > Ajustes de juego > Actualizar listas)")
+                self.say("Instalación completada: " + port["titulo"])
+                self.state = "ok"
+                return
             folder = find_installer(dest)
             if not folder:
                 raise InstallError("Falta el instalar.sh en el paquete '%s'" % port["titulo"])
@@ -249,16 +331,33 @@ class App:
     def draw(self):
         scr, s = self.screen, self.s
         scr.fill(BG)
-        title = self.font(54, True).render("INSTALAR PORTS RETROAL", True, ACCENT)
-        scr.blit(title, ((self.w - title.get_width()) // 2, int(30 * s)))
+        title = self.font(46, True).render("INSTALADOR RETROAL", True, ACCENT)
+        scr.blit(title, ((self.w - title.get_width()) // 2, int(20 * s)))
         if self.mode == "install":
             self.draw_install()
         else:
+            self.draw_tabs()
             self.draw_list()
+
+    def draw_tabs(self):
+        pg, s, scr = self.pg, self.s, self.screen
+        f = self.font(30, True)
+        margin = int(120 * s)
+        gap = int(16 * s)
+        tw = (self.w - 2 * margin - 2 * gap) // len(TABS)
+        self.tab_rects = []
+        for i, t in enumerate(TABS):
+            r = pg.Rect(margin + i * (tw + gap), int(95 * s), tw, int(54 * s))
+            act = i == self.tab
+            pg.draw.rect(scr, ACCENT if act else PANEL, r, border_radius=int(10 * s))
+            pg.draw.rect(scr, ACCENT if act else PANEL_BORDER, r, width=max(2, int(2 * s)), border_radius=int(10 * s))
+            txt = f.render(t[1], True, BG if act else MUTED)
+            scr.blit(txt, (r.centerx - txt.get_width() // 2, r.centery - txt.get_height() // 2))
+            self.tab_rects.append((r, i))
 
     def draw_list(self):
         pg, s, scr = self.pg, self.s, self.screen
-        top, bottom = int(130 * s), self.h - int(90 * s)
+        top, bottom = int(175 * s), self.h - int(90 * s)
         margin = int(120 * s)
         width = self.w - 2 * margin
         self.rects = []
@@ -297,7 +396,8 @@ class App:
                 yy += bf.get_linesize()
             self.rects.append((r, i))
         scr.set_clip(None)
-        self.draw_hints([("updown", "Elegir"), ("b", "Instalar"), ("start", "Recargar"), ("a", "Salir")],
+        self.draw_hints([("leftright", "Pestaña"), ("updown", "Elegir"), ("b", "Instalar"),
+                         ("start", "Recargar"), ("a", "Salir")],
                         margin, self.h - int(70 * s), self.font(26))
 
     def draw_install(self):
@@ -388,10 +488,14 @@ def main():
             elif e.type == pygame.KEYDOWN:
                 if e.key in (pygame.K_ESCAPE, pygame.K_q):
                     running = False
-                elif e.key in (pygame.K_UP, pygame.K_LEFT):
+                elif e.key == pygame.K_UP:
                     app.move(-1)
-                elif e.key in (pygame.K_DOWN, pygame.K_RIGHT):
+                elif e.key == pygame.K_DOWN:
                     app.move(1)
+                elif e.key in (pygame.K_LEFT, pygame.K_PAGEUP):
+                    app.change_tab(-1)
+                elif e.key in (pygame.K_RIGHT, pygame.K_PAGEDOWN, pygame.K_TAB):
+                    app.change_tab(1)
                 elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                     app.start_install()
                 elif e.key == pygame.K_F5:
@@ -399,11 +503,17 @@ def main():
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[1]:
                     app.move(-e.value[1])
+                elif e.value[0]:
+                    app.change_tab(e.value[0])
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
                     running = False
                 elif e.button == 0:
                     app.start_install()
+                elif e.button == 4:
+                    app.change_tab(-1)
+                elif e.button == 5:
+                    app.change_tab(1)
                 elif e.button in (6, 7):
                     app.load()
             elif e.type == pygame.JOYAXISMOTION:
@@ -411,11 +521,17 @@ def main():
                 if e.axis == 1 and abs(e.value) > 0.7 and now - last_axis > 0.25:
                     last_axis = now
                     app.move(1 if e.value > 0 else -1)
+                elif e.axis == 0 and abs(e.value) > 0.7 and now - last_axis > 0.35:
+                    last_axis = now
+                    app.change_tab(1 if e.value > 0 else -1)
             elif e.type == pygame.MOUSEMOTION:
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):
                         app.sel = i
             elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                for r, i in app.tab_rects:
+                    if r.collidepoint(e.pos):
+                        app.tab = i
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):
                         app.sel = i

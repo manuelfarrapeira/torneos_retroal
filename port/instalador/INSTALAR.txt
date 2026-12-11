@@ -1,9 +1,13 @@
-PORT "- INSTALAR PORTS -" (Arcades Retroal)
-==========================================
-Consulta https://torneos.retroal.com/api/info_ports.php, muestra los ports
-disponibles (titulo y resumen), y al elegir uno lo descarga (.rar), lo
-descomprime y ejecuta el instalar.sh que lleva dentro. Si el paquete no trae
-instalar.sh muestra el error "Falta el instalar.sh en el paquete".
+INSTALADOR RETROAL (Arcades Retroal) - port "- INSTALAR PORTS -"
+==================================================================
+Tiene 3 pestanas, que se rellenan consultando
+https://codefm.synology.me/administrador_batocera/api/ :
+  - PORTS     (info_ports.php)     descarga el .rar, lo descomprime y ejecuta
+                                   el instalar.sh que lleva dentro.
+  - SERVICIOS (info_servicios.php) igual que los ports.
+  - SCRIPTS   (info_scripts.php)   descarga el .rar, lo descomprime y copia su
+                                   contenido a /userdata/roms/scripts.
+Si un port/servicio no trae instalar.sh muestra "Falta el instalar.sh en el paquete".
 
 Instalacion en Batocera:
   1. Copia "instalador_retroal.sh" y la carpeta "ficheros_instalador" a
@@ -13,5 +17,7 @@ Instalacion en Batocera:
   3. Busca "- INSTALAR PORTS -" en Ports (si no aparece: Menu > Ajustes de
      juego > Actualizar listas de juegos).
 
-Manejo: arriba/abajo elegir, A instalar, START recargar lista, B salir.
+Manejo: izquierda/derecha cambiar de pestana, arriba/abajo elegir, B instalar,
+START recargar lista, A salir. Durante la instalacion no se puede salir hasta
+pasados 5 minutos (por si se cuelga).
 Necesita internet y unrar/7z/bsdtar (vienen con Batocera).
