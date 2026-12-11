@@ -1,4 +1,4 @@
-INSTALADOR RETROAL (Arcades Retroal) - port "- INSTALAR PORTS -"
+INSTALADOR RETROAL (Arcades Retroal) - port "- INSTALADOR RETROAL -"
 ==================================================================
 Tiene 3 pestanas, que se rellenan consultando
 https://codefm.synology.me/administrador_batocera/api/ :
@@ -14,7 +14,7 @@ Instalacion en Batocera:
      \\BATOCERA\share\roms\scripts  (/userdata/roms/scripts)
   2. En el menu de Batocera: Scripts > instalador_retroal
      (o por terminal: bash /userdata/roms/scripts/instalador_retroal.sh)
-  3. Busca "- INSTALAR PORTS -" en Ports (si no aparece: Menu > Ajustes de
+  3. Busca "- INSTALADOR RETROAL -" en Ports (si no aparece: Menu > Ajustes de
      juego > Actualizar listas de juegos).
 
 Manejo: izquierda/derecha cambiar de pestana, arriba/abajo elegir, B instalar,

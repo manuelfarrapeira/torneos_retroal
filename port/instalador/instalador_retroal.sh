@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala el port "- INSTALAR PORTS -" de Arcades Retroal en Batocera: descarga e instala
+# Instala el port "- INSTALADOR RETROAL -" de Arcades Retroal en Batocera: descarga e instala
 # los demás ports publicados en https://torneos.retroal.com/api/info_ports.php
 # Uso: copiar este script y la carpeta "ficheros_instalador" a /userdata/roms/scripts (\\BATOCERA\share\roms\scripts)
 # y ejecutarlo desde el menú de Batocera (Scripts). También: bash /userdata/roms/scripts/instalador_retroal.sh
@@ -7,7 +7,8 @@ set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)/ficheros_instalador"
 [ -d "$ORIGEN" ] || { echo "ERROR: falta la carpeta ficheros_instalador junto a este script"; exit 1; }
-NOMBRE="- INSTALAR PORTS - "
+NOMBRE="- INSTALADOR RETROAL - "
+NOMBRE_ANTIGUO="- INSTALAR PORTS - "
 APP_DIR=/userdata/system/retroal-instalador
 PORTS=/userdata/roms/ports
 ES_API=http://127.0.0.1:1234
@@ -31,6 +32,7 @@ cp "$ORIGEN/system/retroal-instalador/iconos/"*.png "$APP_DIR/iconos/"
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
 paso "Instalando el port \"$NOMBRE\" en Ports"
 mkdir -p "$PORTS/images"
+rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh"
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
@@ -41,10 +43,10 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre = sys.argv[1:3]
+ruta, nombre, antiguo = sys.argv[1:4]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
@@ -61,6 +63,10 @@ datos = [
     ("lang", "es"),
 ]
 path = "./" + nombre + ".sh"
+# Migración del nombre anterior del port
+for g in raiz.findall("game"):
+    if g.findtext("path") == "./" + antiguo + ".sh":
+        raiz.remove(g)
 juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
 if juego is None:
     juego = ET.SubElement(raiz, "game")
