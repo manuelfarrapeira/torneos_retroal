@@ -28,6 +28,7 @@ TABS = [
 SCRIPTS_DIR = os.environ.get("RETROAL_SCRIPTS_DIR", "/userdata/roms/scripts")
 BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalador")
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
+REGISTRY = os.path.join(BASE_DIR, "instalados.json")
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
 
 BG = (10, 10, 28)
@@ -38,6 +39,7 @@ TEXT = (235, 235, 245)
 MUTED = (150, 150, 185)
 OK = (80, 230, 120)
 ERR = (255, 90, 90)
+WARN = (255, 190, 60)
 
 FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/segoeui.ttf"]
 FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/segoeuib.ttf"]
@@ -54,6 +56,38 @@ def fetch_ports(api):
     if not isinstance(data, list):
         raise InstallError("Respuesta no válida del servidor")
     return [p for p in data if isinstance(p, dict) and p.get("titulo") and p.get("enlace")]
+
+
+def reg_key(kind, titulo):
+    return kind + "|" + titulo.strip().lower()
+
+
+def load_registry():
+    try:
+        with open(REGISTRY, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_registry(kind, titulo, version):
+    reg = load_registry()
+    reg[reg_key(kind, titulo)] = {"version": version, "fecha": time.strftime("%Y-%m-%d %H:%M")}
+    os.makedirs(BASE_DIR, exist_ok=True)
+    with open(REGISTRY, "w", encoding="utf-8") as f:
+        json.dump(reg, f, ensure_ascii=False, indent=1)
+
+
+def install_status(kind, p, reg):
+    """None = no instalado, "ok" = actualizado, "update" = hay otra versión disponible."""
+    r = reg.get(reg_key(kind, p["titulo"]))
+    if not r:
+        return None, ""
+    have, want = (r.get("version") or "").strip(), (p.get("version") or "").strip()
+    if want and have.lower() != want.lower():
+        return "update", have
+    return "ok", have
 
 
 def check_url(url):
@@ -296,6 +330,7 @@ class App:
                 self.say("Lista de juegos actualizada" if reload_games() else
                          "No se pudo actualizar la lista (Menú > Ajustes de juego > Actualizar listas)")
                 self.say("Instalación completada: " + port["titulo"])
+                self.mark_installed(kind, port)
                 self.state = "ok"
                 return
             folder = find_installer(dest)
@@ -311,6 +346,7 @@ class App:
             if p.wait() != 0:
                 raise InstallError("instalar.sh terminó con error (código %d)" % p.returncode)
             self.say("Instalación completada: " + port["titulo"])
+            self.mark_installed(kind, port)
             self.state = "ok"
         except Exception as e:
             self.say("ERROR: %s" % e)
@@ -319,6 +355,12 @@ class App:
             shutil.rmtree(work, ignore_errors=True)
             self.progress = None
             self.busy = False
+
+    def mark_installed(self, kind, port):
+        try:
+            save_registry(kind, port["titulo"], str(port.get("version") or ""))
+        except OSError:
+            self.say("Aviso: no se pudo guardar el registro de versiones")
 
     def locked(self):
         return self.busy and time.time() - self.started < LOCK_SECONDS
@@ -363,6 +405,7 @@ class App:
         self.rects = []
         with self.lock:
             ports, status = list(self.ports), self.status
+        reg, kind = load_registry(), TABS[self.tab][0]
         if not ports:
             txt = self.font(34).render(status, True, ERR if "No se pudo" in status else MUTED)
             scr.blit(txt, ((self.w - txt.get_width()) // 2, self.h // 2))
@@ -390,6 +433,16 @@ class App:
                          border_radius=int(14 * s))
             x, yy = r.x + int(30 * s), r.y + int(20 * s)
             scr.blit(tf.render(ports[i]["titulo"], True, ACCENT if sel else TEXT), (x, yy))
+            st, have = install_status(kind, ports[i], reg)
+            if st:
+                ver = (ports[i].get("version") or "").strip()
+                label = "✔ INSTALADO" + (" " + have if have else "") if st == "ok" else \
+                        "⬆ ACTUALIZAR %s → %s" % (have or "?", ver)
+                bt = self.font(26, True).render(label, True, OK if st == "ok" else WARN)
+                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
+            elif (ports[i].get("version") or "").strip():
+                bt = self.font(26).render(ports[i]["version"].strip(), True, MUTED)
+                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
             yy += tf.get_linesize()
             for ln in lines:
                 scr.blit(bf.render(ln, True, TEXT), (x, yy))

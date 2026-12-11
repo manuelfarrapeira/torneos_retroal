@@ -62,6 +62,9 @@ function db(): PDO {
         orden INTEGER NOT NULL DEFAULT 0,
         creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )');
+    // Migración: columna de versión añadida después de crear la tabla
+    $cols = array_column($db->query('PRAGMA table_info(elementos)')->fetchAll(), 'name');
+    if (!in_array('version', $cols, true)) $db->exec('ALTER TABLE elementos ADD COLUMN version TEXT NOT NULL DEFAULT ""');
     $db->exec('CREATE TABLE IF NOT EXISTS tutoriales (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         titulo TEXT NOT NULL,

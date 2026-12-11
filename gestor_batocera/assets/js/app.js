@@ -80,7 +80,7 @@
     $('lista').innerHTML = items.map((it) => `
       <article class="item">
         <div>
-          <h3>${esc(it.titulo)}</h3>
+          <h3>${esc(it.titulo)}${!esTut && it.version ? ` <span class="version">${esc(it.version)}</span>` : ""}</h3>
           ${esTut ? `<p class="meta">${esc(it.enlace)}</p>` : `
             <p>${esc(it.resumen)}</p>
             <p class="meta">FICHERO: ${esc(it.fichero)}
@@ -101,6 +101,7 @@
     $('f-titulo').value = it ? it.titulo : '';
     $('f-resumen').value = it ? (it.resumen || '') : '';
     $('f-fichero').value = it ? (it.fichero || '') : '';
+    $('f-version').value = it ? (it.version || '') : 'V1';
     $('f-enlace').value = it ? (it.enlace || '') : '';
     $('f-orden').value = it ? it.orden : (items.reduce((m, x) => Math.max(m, x.orden), 0) + 1);
     $('carpeta').textContent = SECCIONES[seccion].carpeta || '';
@@ -173,6 +174,7 @@
     } else {
       datos.resumen = $('f-resumen').value;
       datos.fichero = $('f-fichero').value;
+      datos.version = $('f-version').value;
     }
     try {
       await api('api/admin.php', datos);
@@ -187,4 +189,9 @@
   api('api/auth.php', { accion: 'estado' })
     .then((r) => mostrar(r.autenticado, r.usuario))
     .catch(() => mostrar(false));
+  // Versión: solo V mayúscula + número
+  $('f-version').addEventListener('input', e => {
+    const n = e.target.value.replace(/[^0-9]/g, '');
+    e.target.value = e.target.value.trim() === '' ? '' : 'V' + n;
+  });
 })();
