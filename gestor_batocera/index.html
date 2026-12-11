@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GESTOR BATOCERA - Arcades Retroal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/retro.css">
+</head>
+<body>
+<div class="crt"></div>
+
+<main id="login" class="pantalla" hidden>
+  <h1 class="logo">GESTOR<br><span>BATOCERA</span></h1>
+  <form id="form-login" class="panel login-panel" autocomplete="on">
+    <p class="parpadeo">INSERT COIN</p>
+    <label>JUGADOR<input id="usuario" name="usuario" type="text" autocomplete="username" required autofocus></label>
+    <label>CLAVE<input id="clave" name="clave" type="password" autocomplete="current-password" required></label>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="boton" type="submit">START</button>
+  </form>
+</main>
+
+<main id="app" class="pantalla" hidden>
+  <header class="cabecera">
+    <h1 class="logo pequeno">GESTOR <span>BATOCERA</span></h1>
+    <div class="jugador">1UP <strong id="nombre-usuario"></strong>
+      <button class="boton chico" id="btn-salir" type="button">SALIR</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" role="tab" data-seccion="ports">PORTS</button>
+    <button class="tab" role="tab" data-seccion="scripts">SCRIPTS</button>
+    <button class="tab" role="tab" data-seccion="servicios">SERVICIOS</button>
+    <button class="tab" role="tab" data-seccion="tutoriales">TUTORIALES</button>
+  </nav>
+
+  <section class="panel contenido">
+    <div class="barra">
+      <h2 id="titulo-seccion"></h2>
+      <button class="boton" id="btn-nuevo" type="button">+ NUEVO</button>
+    </div>
+    <p class="ayuda" id="ayuda"></p>
+    <p class="ayuda"><a class="boton chico" id="btn-json" target="_blank" rel="noopener">VER JSON</a></p>
+    <div id="lista"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <form id="form-item" class="panel modal-caja">
+    <h2 id="modal-titulo"></h2>
+    <input type="hidden" id="f-id">
+    <label>TITULO<input id="f-titulo" maxlength="120" required></label>
+    <label class="solo-elementos">RESUMEN<textarea id="f-resumen" rows="6" maxlength="3000"></textarea></label>
+    <label class="solo-elementos">FICHERO (en descargas/<span id="carpeta"></span>, la extensión es opcional)
+      <input id="f-fichero" list="lista-archivos" autocomplete="off">
+      <datalist id="lista-archivos"></datalist>
+    </label>
+    <label class="solo-tutoriales">ENLACE DE YOUTUBE<input id="f-enlace" type="url" placeholder="https://www.youtube.com/watch?v=..."></label>
+    <label>ORDEN<input id="f-orden" type="number" value="0"></label>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="acciones">
+      <button class="boton" type="submit">GUARDAR</button>
+      <button class="boton gris" type="button" id="btn-cancelar">CANCELAR</button>
+    </div>
+  </form>
+</div>
+
+<div id="aviso" class="aviso" hidden></div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

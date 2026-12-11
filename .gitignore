@@ -18,3 +18,8 @@ deploy/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# gestor_batocera
+gestor_batocera/data/*.sqlite*
+gestor_batocera/descargas/*/*
+!gestor_batocera/descargas/*/.gitkeep

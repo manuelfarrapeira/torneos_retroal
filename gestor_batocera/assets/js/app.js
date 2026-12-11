@@ -1,0 +1,190 @@
+(() => {
+  const SECCIONES = {
+    ports: { titulo: 'PORTS', carpeta: 'ports', api: 'info_ports.php', ayuda: 'Ports para el instalador de Batocera. Sube el .rar por FTP a descargas/ports y escribe aquí su nombre.' },
+    scripts: { titulo: 'SCRIPTS', carpeta: 'scripts', api: 'info_scripts.php', ayuda: 'Scripts descargables. Sube el fichero por FTP a descargas/scripts y escribe aquí su nombre.' },
+    servicios: { titulo: 'SERVICIOS', carpeta: 'servicios', api: 'info_servicios.php', ayuda: 'Servicios de Batocera. Sube el fichero por FTP a descargas/servicios y escribe aquí su nombre.' },
+    tutoriales: { titulo: 'TUTORIALES', carpeta: null, api: 'tutoriales.php', ayuda: 'Vídeos de YouTube que muestra el port de Tutoriales.' },
+  };
+  const $ = (id) => document.getElementById(id);
+  let seccion = 'ports';
+  let items = [];
+
+  async function api(url, datos) {
+    const res = await fetch(url, datos ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(datos),
+      credentials: 'same-origin',
+    } : { credentials: 'same-origin' });
+    const json = await res.json();
+    if (json && json.error) {
+      if (json.status === 401 && url.includes('admin.php')) mostrar(false);
+      throw new Error(json.error);
+    }
+    return json;
+  }
+
+  function aviso(texto, mal) {
+    const a = $('aviso');
+    a.textContent = texto;
+    a.classList.toggle('mal', !!mal);
+    a.hidden = false;
+    clearTimeout(aviso.t);
+    aviso.t = setTimeout(() => { a.hidden = true; }, 3500);
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
+  }
+
+  function mostrar(logueado, usuario) {
+    $('login').hidden = logueado;
+    $('app').hidden = !logueado;
+    if (logueado) {
+      $('nombre-usuario').textContent = usuario || '';
+      cargar();
+    } else {
+      $('clave').value = '';
+    }
+  }
+
+  async function cargar() {
+    const cfg = SECCIONES[seccion];
+    document.querySelectorAll('.tab').forEach((t) => {
+      const activa = t.dataset.seccion === seccion;
+      t.classList.toggle('activa', activa);
+      t.setAttribute('aria-selected', activa);
+    });
+    $('titulo-seccion').textContent = cfg.titulo;
+    $('ayuda').textContent = cfg.ayuda;
+    $('btn-json').href = 'api/' + cfg.api;
+    try {
+      const r = await api('api/admin.php?seccion=' + seccion);
+      items = r.items;
+      $('lista-archivos').innerHTML = (r.archivos || []).map((a) => `<option value="${esc(a)}">`).join('');
+      pintar();
+    } catch (e) {
+      aviso(e.message, true);
+    }
+  }
+
+  function pintar() {
+    const esTut = seccion === 'tutoriales';
+    $('lista').classList.toggle('dos-col', esTut);
+    if (!items.length) {
+      $('lista').innerHTML = '<p class="vacio">NO HAY ELEMENTOS - PULSA + NUEVO</p>';
+      return;
+    }
+    $('lista').innerHTML = items.map((it) => `
+      <article class="item">
+        <div>
+          <h3>${esc(it.titulo)}</h3>
+          ${esTut ? `<p class="meta">${esc(it.enlace)}</p>` : `
+            <p>${esc(it.resumen)}</p>
+            <p class="meta">FICHERO: ${esc(it.fichero)}
+              ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
+          <p class="meta">ORDEN: ${it.orden}</p>
+        </div>
+        <div class="acciones-item">
+          <button class="boton chico" data-editar="${it.id}">EDITAR</button>
+          <button class="boton chico rojo" data-borrar="${it.id}">BORRAR</button>
+        </div>
+      </article>`).join('');
+  }
+
+  function abrirForm(it) {
+    const esTut = seccion === 'tutoriales';
+    $('modal-titulo').textContent = (it ? 'EDITAR ' : 'NUEVO ') + SECCIONES[seccion].titulo.replace(/S$/, '');
+    $('f-id').value = it ? it.id : '';
+    $('f-titulo').value = it ? it.titulo : '';
+    $('f-resumen').value = it ? (it.resumen || '') : '';
+    $('f-fichero').value = it ? (it.fichero || '') : '';
+    $('f-enlace').value = it ? (it.enlace || '') : '';
+    $('f-orden').value = it ? it.orden : (items.reduce((m, x) => Math.max(m, x.orden), 0) + 1);
+    $('carpeta').textContent = SECCIONES[seccion].carpeta || '';
+    document.querySelectorAll('.solo-elementos').forEach((e) => { e.hidden = esTut; });
+    document.querySelectorAll('.solo-tutoriales').forEach((e) => { e.hidden = !esTut; });
+    $('f-fichero').required = !esTut;
+    $('f-enlace').required = esTut;
+    $('form-error').textContent = '';
+    $('modal').hidden = false;
+    $('f-titulo').focus();
+  }
+
+  $('form-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('login-error').textContent = '';
+    try {
+      const r = await api('api/auth.php', { accion: 'login', usuario: $('usuario').value, clave: $('clave').value });
+      mostrar(true, r.usuario);
+    } catch (err) {
+      $('login-error').textContent = 'GAME OVER: ' + err.message;
+    }
+  });
+
+  $('btn-salir').addEventListener('click', async () => {
+    await api('api/auth.php', { accion: 'logout' });
+    mostrar(false);
+  });
+
+  $('tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('.tab');
+    if (!t) return;
+    seccion = t.dataset.seccion;
+    cargar();
+  });
+
+  $('btn-nuevo').addEventListener('click', () => abrirForm(null));
+  $('btn-cancelar').addEventListener('click', () => { $('modal').hidden = true; });
+  $('modal').addEventListener('mousedown', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; } });
+
+  $('lista').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-editar]');
+    const bo = e.target.closest('[data-borrar]');
+    if (ed) {
+      abrirForm(items.find((i) => String(i.id) === ed.dataset.editar));
+    } else if (bo) {
+      const it = items.find((i) => String(i.id) === bo.dataset.borrar);
+      if (!confirm(`¿Borrar "${it.titulo}"? (el fichero de descargas no se borra)`)) return;
+      try {
+        await api('api/admin.php', { seccion, accion: 'borrar', id: it.id });
+        aviso('✔ ELIMINADO CORRECTAMENTE');
+        cargar();
+      } catch (err) {
+        aviso(err.message, true);
+      }
+    }
+  });
+
+  $('form-item').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const datos = {
+      seccion,
+      accion: 'guardar',
+      id: Number($('f-id').value) || 0,
+      titulo: $('f-titulo').value,
+      orden: Number($('f-orden').value) || 0,
+    };
+    if (seccion === 'tutoriales') {
+      datos.enlace = $('f-enlace').value;
+    } else {
+      datos.resumen = $('f-resumen').value;
+      datos.fichero = $('f-fichero').value;
+    }
+    try {
+      await api('api/admin.php', datos);
+      $('modal').hidden = true;
+      aviso('✔ GUARDADO CORRECTAMENTE');
+      cargar();
+    } catch (err) {
+      $('form-error').textContent = err.message;
+    }
+  });
+
+  api('api/auth.php', { accion: 'estado' })
+    .then((r) => mostrar(r.autenticado, r.usuario))
+    .catch(() => mostrar(false));
+})();

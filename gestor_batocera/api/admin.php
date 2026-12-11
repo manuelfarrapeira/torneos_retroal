@@ -1,0 +1,77 @@
+<?php
+// CRUD de ports, scripts, servicios y tutoriales (requiere sesión).
+//   GET  admin.php?seccion=<ports|scripts|servicios|tutoriales>      -> lista
+//   POST admin.php {seccion, accion: "guardar", id?, ...campos}       -> crea o edita
+//   POST admin.php {seccion, accion: "borrar", id}                    -> elimina el registro (no el fichero)
+require __DIR__ . '/common.php';
+requerirLogin();
+
+$db = db();
+$b = $_SERVER['REQUEST_METHOD'] === 'POST' ? bodyJson() : [];
+$seccion = (string) ($_GET['seccion'] ?? $b['seccion'] ?? '');
+$esTutorial = $seccion === 'tutoriales';
+if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($esTutorial) {
+        $filas = $db->query('SELECT id, titulo, enlace, orden FROM tutoriales ORDER BY orden, id')->fetchAll();
+        ok(['items' => $filas]);
+    }
+    $st = $db->prepare('SELECT id, titulo, resumen, fichero, orden FROM elementos WHERE seccion = ? ORDER BY orden, id');
+    $st->execute([$seccion]);
+    $filas = $st->fetchAll();
+    foreach ($filas as &$f) $f['existe'] = ficheroExiste($seccion, $f['fichero']);
+    ok(['items' => $filas, 'archivos' => archivosDeSeccion($seccion)]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Método no permitido', 405);
+
+$accion = $b['accion'] ?? '';
+$id = (int) ($b['id'] ?? 0);
+$tabla = $esTutorial ? 'tutoriales' : 'elementos';
+$extra = $esTutorial ? '' : ' AND seccion = ' . $db->quote($seccion);
+
+if ($accion === 'borrar') {
+    $db->prepare("DELETE FROM $tabla WHERE id = ?$extra")->execute([$id]);
+    ok(['ok' => true]);
+}
+if ($accion !== 'guardar') fail('Acción no válida');
+
+$titulo = trim((string) ($b['titulo'] ?? ''));
+$orden = (int) ($b['orden'] ?? 0);
+if ($titulo === '' || mb_strlen($titulo) > 120) fail('El título es obligatorio (máx. 120 caracteres)');
+
+if ($esTutorial) {
+    $enlace = trim((string) ($b['enlace'] ?? ''));
+    $u = parse_url($enlace);
+    $host = strtolower($u['host'] ?? '');
+    $hostsYoutube = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'];
+    if (!in_array($u['scheme'] ?? '', ['http', 'https'], true) || !in_array($host, $hostsYoutube, true)) {
+        fail('El enlace debe ser una URL de YouTube (youtube.com o youtu.be)');
+    }
+    $campos = [$titulo, $enlace, $orden];
+    if ($id) {
+        $db->prepare('UPDATE tutoriales SET titulo = ?, enlace = ?, orden = ? WHERE id = ?')->execute([...$campos, $id]);
+    } else {
+        $db->prepare('INSERT INTO tutoriales (titulo, enlace, orden) VALUES (?, ?, ?)')->execute($campos);
+        $id = (int) $db->lastInsertId();
+    }
+    ok(['ok' => true, 'id' => $id]);
+}
+
+$resumen = trim((string) ($b['resumen'] ?? ''));
+$fichero = trim((string) ($b['fichero'] ?? ''));
+if (mb_strlen($resumen) > 3000) fail('El resumen es demasiado largo (máx. 3000 caracteres)');
+if ($fichero === '') fail('El nombre del fichero es obligatorio');
+if (!ficheroSeguro($fichero)) fail('Nombre de fichero no válido (sin rutas ni caracteres raros)');
+if (!ficheroExiste($seccion, $fichero)) fail("El fichero '$fichero' no existe en descargas/$seccion (súbelo antes por FTP)");
+
+if ($id) {
+    $db->prepare('UPDATE elementos SET titulo = ?, resumen = ?, fichero = ?, orden = ? WHERE id = ? AND seccion = ?')
+       ->execute([$titulo, $resumen, $fichero, $orden, $id, $seccion]);
+} else {
+    $db->prepare('INSERT INTO elementos (seccion, titulo, resumen, fichero, orden) VALUES (?, ?, ?, ?, ?)')
+       ->execute([$seccion, $titulo, $resumen, $fichero, $orden]);
+    $id = (int) $db->lastInsertId();
+}
+ok(['ok' => true, 'id' => $id]);

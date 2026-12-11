@@ -1,0 +1,40 @@
+<?php
+// API pública de solo lectura de una sección ($seccion la define cada info_*.php).
+//   GET info_<seccion>.php                 -> [{id, titulo, resumen, enlace}, ...]
+//   GET info_<seccion>.php?descargar=<id>  -> descarga el fichero
+// Solo se publican los elementos cuyo fichero existe en descargas/<seccion>.
+require __DIR__ . '/common.php';
+
+if (!isset($seccion) || !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') fail('Método no permitido', 405);
+
+$db = db();
+$st = $db->prepare('SELECT id, titulo, resumen, fichero FROM elementos WHERE seccion = ? ORDER BY orden, id');
+$st->execute([$seccion]);
+$filas = array_values(array_filter($st->fetchAll(), fn($f) => ficheroExiste($seccion, $f['fichero'])));
+
+if (isset($_GET['descargar'])) {
+    foreach ($filas as $f) {
+        if ((string) $f['id'] === (string) $_GET['descargar']) {
+            $real = resolverFichero($seccion, $f['fichero']);
+            $ruta = carpetaDescargas($seccion) . DIRECTORY_SEPARATOR . $real;
+            header_remove('Content-Type');
+            header('Content-Type: application/octet-stream');
+            header('Content-Disposition: attachment; filename="' . $real . '"');
+            header('Content-Length: ' . filesize($ruta));
+            readfile($ruta);
+            exit;
+        }
+    }
+    fail('Elemento no encontrado', 404);
+}
+
+$esquema = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$base = $esquema . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'];
+
+ok(array_map(fn($f) => [
+    'id' => (string) $f['id'],
+    'titulo' => $f['titulo'],
+    'resumen' => $f['resumen'],
+    'enlace' => $base . '?descargar=' . $f['id'],
+], $filas));
