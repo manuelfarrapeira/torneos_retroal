@@ -409,6 +409,17 @@ def borrar_gamelists_de_perfil(nombre_perfil):
     log(f"Eliminados {borrados} archivos gamelist-{nombre_perfil}.xml")
 
 
+def renombrar_gamelists_de_perfil(viejo, nuevo):
+    for carpeta in obtener_carpetas_sistemas():
+        origen = os.path.join(carpeta, f"gamelist-{viejo}.xml")
+        if os.path.exists(origen):
+            os.replace(origen, os.path.join(carpeta, f"gamelist-{nuevo}.xml"))
+    cfg = cargar_config()
+    if viejo in cfg:
+        cfg[nuevo] = cfg.pop(viejo)
+        guardar_config(cfg)
+
+
 class GestorPerfiles(Gtk.Window):
     def __init__(self):
         super().__init__(title=f"Gestor de Perfiles Batocera ({VERSION})")
@@ -744,6 +755,11 @@ class GestorPerfiles(Gtk.Window):
         btn_avatar.connect("clicked", self.on_elegir_perfil_para_avatar)
         barra_inf.pack_start(btn_avatar, False, False, 0)
 
+        btn_renombrar = Gtk.Button(label="[REN]  Renombrar perfil")
+        btn_renombrar.get_style_context().add_class("accion")
+        btn_renombrar.connect("clicked", self.on_renombrar_perfil)
+        barra_inf.pack_start(btn_renombrar, False, False, 0)
+
         btn_actualizar = Gtk.Button(label="[SYNC]  Actualizar plantilla limpia")
         btn_actualizar.get_style_context().add_class("accion")
         btn_actualizar.connect("clicked", self.on_actualizar_plantilla)
@@ -1013,6 +1029,88 @@ class GestorPerfiles(Gtk.Window):
         crear_gamelists_para_perfil(nombre)
         asignar_avatar_perfil(nombre, obtener_avatar_perfil(nombre))
         self.mostrar_aviso(f"Perfil '{nombre}' creado correctamente.")
+        self.construir_menu()
+
+    def on_renombrar_perfil(self, widget):
+        actual = self.get_activo()
+        self.limpiar_ui()
+        self.accion_atras = self.construir_menu
+
+        lbl = Gtk.Label(label="SELECCIONA EL PERFIL A RENOMBRAR")
+        lbl.get_style_context().add_class("titulo")
+        self.vbox.pack_start(lbl, False, False, 0)
+
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=20)
+        hbox.set_halign(Gtk.Align.CENTER)
+        primer = None
+
+        for p in self.get_perfiles():
+            box_p = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            pb = crear_pixbuf_cuadrado(obtener_avatar_perfil(p), tamano=130)
+            box_p.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+            lbl_n = Gtk.Label(label=f"{p} (activo)" if p == actual else p)
+            lbl_n.get_style_context().add_class("nombre_perfil")
+            box_p.pack_start(lbl_n, False, False, 0)
+
+            btn = Gtk.Button()
+            btn.add(box_p)
+            btn.get_style_context().add_class("tarjeta")
+            btn.connect("clicked", self.pedir_nuevo_nombre, p)
+            hbox.pack_start(btn, False, False, 0)
+            if primer is None:
+                primer = btn
+
+        self.vbox.pack_start(hbox, True, False, 0)
+
+        btn_volver = Gtk.Button(label="<<  Cancelar y volver")
+        btn_volver.get_style_context().add_class("accion")
+        btn_volver.set_halign(Gtk.Align.CENTER)
+        btn_volver.connect("clicked", lambda w: self.construir_menu())
+        self.vbox.pack_start(btn_volver, False, False, 10)
+        self.show_all()
+        if primer:
+            GLib.idle_add(primer.grab_focus)
+
+    def pedir_nuevo_nombre(self, widget, viejo):
+        self.mostrar_teclado_virtual(
+            titulo=f"RENOMBRAR '{viejo}'",
+            subtitulo="Escribe el nuevo nombre del perfil:",
+            callback_ok=lambda nombre: self.ejecutar_renombrado(viejo, nombre),
+            permitir_cancelar=True
+        )
+        self.accion_atras = self.on_renombrar_perfil
+
+    def ejecutar_renombrado(self, viejo, nuevo):
+        if nuevo == viejo:
+            self.construir_menu()
+            return
+        if os.path.exists(os.path.join(BASE, nuevo)):
+            self.mostrar_aviso(f"El perfil '{nuevo}' ya existe.")
+            return
+
+        log(f"Renombrando perfil '{viejo}' -> '{nuevo}'")
+        os.rename(os.path.join(BASE, viejo), os.path.join(BASE, nuevo))
+        renombrar_gamelists_de_perfil(viejo, nuevo)
+
+        if viejo == self.get_activo():
+            with open(ACTIVO_FILE, "w", encoding="utf-8") as f:
+                f.write(nuevo)
+            actualizar_tema_animatics(nuevo, obtener_avatar_perfil(nuevo))
+            # Se reinicia ES para que el tema muestre el nuevo nombre
+            self.accion_atras = None
+            self.limpiar_ui()
+            lbl = Gtk.Label(label=f"Perfil renombrado a '{nuevo}'.\nReiniciando EmulationStation... Espera.")
+            lbl.get_style_context().add_class("titulo")
+            self.vbox.pack_start(lbl, True, True, 0)
+            self.show_all()
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            detener_emulationstation()
+            activar_nick_personalizado()
+            Gtk.main_quit()
+            return
+
+        self.mostrar_aviso(f"Perfil renombrado a '{nuevo}'.")
         self.construir_menu()
 
     def on_actualizar_plantilla(self, widget):
