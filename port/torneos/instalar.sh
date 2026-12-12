@@ -22,11 +22,24 @@ TEMAS=/userdata/themes
 paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
 
+FF_FALLO=0
 paso "Comprobando Firefox (flatpak)"
 if flatpak info $FF_ID >/dev/null 2>&1; then
   echo "Firefox ya instalado"
 else
-  flatpak install -y --system flathub $FF_ID
+  # En algunas versiones de Batocera no viene configurado el remoto flathub
+  # ("No se encontraron referencias similares a flathub"): se añade antes de instalar.
+  # Si la instalación falla, el resto continúa y se avisa al final.
+  if ! flatpak remotes --system 2>/dev/null | grep -qx 'flathub'; then
+    echo "Remoto flathub no configurado: añadiéndolo"
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+      || flatpak remote-add --system --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+      || echo "AVISO: no se pudo añadir el remoto flathub"
+  fi
+  if ! flatpak install -y --system flathub $FF_ID; then
+    FF_FALLO=1
+    echo "AVISO: no se pudo instalar Firefox; se continúa con el resto de la instalación."
+  fi
 fi
 
 paso "Copiando script, mapeo de mandos e imágenes"
@@ -278,4 +291,12 @@ if [ $ES_ACTIVO = 1 ]; then
       fi
       ;;
   esac
+fi
+
+# Último aviso, para que quede visible al final de todo
+if [ "$FF_FALLO" = 1 ]; then
+  echo
+  echo "!! NO SE HA PODIDO INSTALAR FIREFOX."
+  echo "!! Instálalo por tu cuenta (flatpak install --system flathub org.mozilla.firefox)"
+  echo "!! para que funcione '- WEB TORNEOS -'. El resto se ha instalado correctamente."
 fi

@@ -337,6 +337,10 @@ class App:
             if not folder:
                 raise InstallError("Falta el instalar.sh en el paquete '%s'" % port["titulo"])
             self.say("Ejecutando instalar.sh…")
+            try:
+                os.remove("/tmp/retroal-reiniciar-es.sh")
+            except OSError:
+                pass
             p = subprocess.Popen(["bash", os.path.join(folder, "instalar.sh")], cwd=folder,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
             for line in p.stdout:
@@ -466,7 +470,7 @@ class App:
         maxl = max(1, (box.height - int(120 * s)) // lh)
         y = box.y + int(20 * s)
         for ln in log[-maxl:]:
-            col = ERR if ln.startswith("ERROR") else (OK if ln.startswith("Instalación completada") else TEXT)
+            col = ERR if ln.startswith(("ERROR", "!!")) else (OK if ln.startswith("Instalación completada") else TEXT)
             scr.blit(f.render(ln[:140], True, col), (box.x + int(24 * s), y))
             y += lh
         if self.progress is not None:
@@ -592,6 +596,20 @@ def main():
         app.draw()
         pygame.display.flip()
     pygame.quit()
+    al_salir()
+
+
+RELEVO_ES = "/tmp/retroal-reiniciar-es.sh"
+
+
+def al_salir():
+    """Al salir: si un instalar.sh dejó pendiente reiniciar ES (para activar colecciones) lo hace
+    desacoplado; si no, recarga las listas de juegos."""
+    if os.path.exists(RELEVO_ES):
+        subprocess.Popen(["bash", RELEVO_ES], start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        reload_games()
 
 
 if __name__ == "__main__":
