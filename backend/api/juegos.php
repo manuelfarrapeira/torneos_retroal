@@ -32,7 +32,7 @@ function parametrosDeJuego(PDO $db, int $juegoId): array {
 
 function juegoRow(PDO $db, int $id): ?array {
     $stmt = $db->prepare('
-        SELECT j.id, j.nombre, j.anio, j.tipo, j.desarrollador, j.logo, j.caratula, j.screenshot, j.creado_en,
+        SELECT j.id, j.nombre, j.anio, j.tipo, j.desarrollador, j.rom, j.logo, j.caratula, j.screenshot, j.creado_en,
                COUNT(CASE WHEN p.torneo_id IS NULL THEN p.id END) AS total_scores,
                COUNT(p.id) AS total_scores_all
         FROM juegos j
@@ -135,7 +135,10 @@ function validarDatosJuego(array $in): array {
     $desarrollador = trim($in['desarrollador'] ?? '');
     if (mb_strlen($desarrollador) > 60) fail(400, 'El desarrollador es demasiado largo (máx. 60)');
 
-    return [$nombre, $anio, $tipo ?: null, $desarrollador ?: null];
+    $rom = trim($in['rom'] ?? '');
+    if (mb_strlen($rom) > 120) fail(400, 'La ROM es demasiado larga (máx. 120)');
+
+    return [$nombre, $anio, $tipo ?: null, $desarrollador ?: null, $rom ?: null];
 }
 
 try {
@@ -152,7 +155,7 @@ try {
             }
             // Lista de juegos con el nº de puntuaciones de cada uno.
             $sql = '
-                SELECT j.id, j.nombre, j.anio, j.tipo, j.desarrollador, j.logo, j.caratula, j.screenshot, j.creado_en,
+                SELECT j.id, j.nombre, j.anio, j.tipo, j.desarrollador, j.rom, j.logo, j.caratula, j.screenshot, j.creado_en,
                        COUNT(CASE WHEN p.torneo_id IS NULL THEN p.id END) AS total_scores,
                        COUNT(p.id) AS total_scores_all
                 FROM juegos j
@@ -169,14 +172,14 @@ try {
 
         case 'POST':
             $in = bodyJson();
-            [$nombre, $anio, $tipo, $desarrollador] = validarDatosJuego($in);
+            [$nombre, $anio, $tipo, $desarrollador, $rom] = validarDatosJuego($in);
 
             try {
                 $stmt = $db->prepare('
-                    INSERT INTO juegos (nombre, anio, tipo, desarrollador)
-                    VALUES (:n, :a, :t, :d)
+                    INSERT INTO juegos (nombre, anio, tipo, desarrollador, rom)
+                    VALUES (:n, :a, :t, :d, :r)
                 ');
-                $stmt->execute([':n' => $nombre, ':a' => $anio, ':t' => $tipo, ':d' => $desarrollador]);
+                $stmt->execute([':n' => $nombre, ':a' => $anio, ':t' => $tipo, ':d' => $desarrollador, ':r' => $rom]);
             } catch (PDOException $e) {
                 if (str_contains($e->getMessage(), 'UNIQUE')) fail(409, 'Ese juego ya existe');
                 throw $e;
@@ -202,13 +205,13 @@ try {
             if (!$actual) fail(404, 'Juego no encontrado');
 
             $in = bodyJson();
-            [$nombre, $anio, $tipo, $desarrollador] = validarDatosJuego($in);
+            [$nombre, $anio, $tipo, $desarrollador, $rom] = validarDatosJuego($in);
 
             try {
                 $stmt = $db->prepare('
-                    UPDATE juegos SET nombre = :n, anio = :a, tipo = :t, desarrollador = :d WHERE id = :id
+                    UPDATE juegos SET nombre = :n, anio = :a, tipo = :t, desarrollador = :d, rom = :r WHERE id = :id
                 ');
-                $stmt->execute([':n' => $nombre, ':a' => $anio, ':t' => $tipo, ':d' => $desarrollador, ':id' => $id]);
+                $stmt->execute([':n' => $nombre, ':a' => $anio, ':t' => $tipo, ':d' => $desarrollador, ':r' => $rom, ':id' => $id]);
             } catch (PDOException $e) {
                 if (str_contains($e->getMessage(), 'UNIQUE')) fail(409, 'Ese nombre de juego ya existe');
                 throw $e;

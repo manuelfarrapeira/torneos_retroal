@@ -11,6 +11,7 @@ export function JuegoForm({ juego, catalogo, juegos, onGuardar, onCancelar, onEr
   const [anio, setAnio] = useState(juego?.anio ?? '')
   const [tipo, setTipo] = useState(juego?.tipo || '')
   const [desarrollador, setDesarrollador] = useState(juego?.desarrollador || '')
+  const [rom, setRom] = useState(juego?.rom || '')
   const [logoData, setLogoData] = useState(null)
   const [logoPreview, setLogoPreview] = useState(juego?.logo || null)
   const [logoBorrar, setLogoBorrar] = useState(false)
@@ -104,6 +105,7 @@ export function JuegoForm({ juego, catalogo, juegos, onGuardar, onCancelar, onEr
       anio: anio === '' ? null : anio,
       tipo: tipo.trim(),
       desarrollador: desarrollador.trim(),
+      rom: rom.trim(),
       parametros: seleccion.map((s) => {
         if (s.es_ranking) contadorRanking++
         return {
@@ -144,6 +146,10 @@ export function JuegoForm({ juego, catalogo, juegos, onGuardar, onCancelar, onEr
         <label className="campo">
           <span>DESARROLLADOR</span>
           <input value={desarrollador} onChange={(e) => setDesarrollador(e.target.value)} maxLength={60} placeholder="Capcom, Konami..." />
+        </label>
+        <label className="campo">
+          <span>ROM</span>
+          <input value={rom} onChange={(e) => setRom(e.target.value)} maxLength={120} placeholder="sf2.zip" />
         </label>
       </div>
 

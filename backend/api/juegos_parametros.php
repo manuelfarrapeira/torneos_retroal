@@ -21,7 +21,7 @@ try {
         . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/x.php')), '/\\');
 
     $stmt = $db->prepare('
-        SELECT id, nombre, logo FROM juegos
+        SELECT id, nombre, rom, logo FROM juegos
         WHERE (:id IS NULL OR id = :id2)
         ORDER BY nombre COLLATE NOCASE ASC
     ');
@@ -57,6 +57,7 @@ try {
     $resultado = array_map(fn($j) => [
         'id'         => (int) $j['id'],
         'nombre'     => $j['nombre'],
+        'rom'        => $j['rom'],
         'logo_url'   => $j['logo'] ? $base . '/' . ltrim($j['logo'], '/') : null,
         'parametros' => $porJuego[(int) $j['id']] ?? [],
     ], $juegos);

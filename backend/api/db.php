@@ -106,6 +106,9 @@ function getDb(): PDO {
     if (!in_array('caratula', $colsJuegos)) {
         $pdo->exec('ALTER TABLE juegos ADD COLUMN caratula TEXT;');
     }
+    if (!in_array('rom', $colsJuegos)) {
+        $pdo->exec('ALTER TABLE juegos ADD COLUMN rom TEXT;');
+    }
 
     // ---- Juegos incluidos en cada torneo (1 para mensual, N para supertorneos) ----
     $pdo->exec('
