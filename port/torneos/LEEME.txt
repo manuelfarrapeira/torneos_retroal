@@ -3,9 +3,9 @@ INSTALADOR TORNEOS (Arcades Retroal) PARA BATOCERA
 
 Qué instala
 -----------
-- Port "- WEB TORNEOS -" en Ports (abre https://torneos.retroal.com/?kiosk=1
+- Port "- WEB TORNEOS -" en Scripts (abre https://torneos.retroal.com/?kiosk=1
   en Firefox a pantalla completa, sin barra de direcciones).
-- Port "- ULTIMOS RECORDS -" en Ports: pantalla propia (pygame, sin navegador) que descarga
+- Port "- ULTIMOS RECORDS -" en Scripts: pantalla propia (pygame, sin navegador) que descarga
   https://torneos.retroal.com/api/records.php y muestra los récords de Torneito, Reto y
   Supertorneos como tablas (jugador, puntos, fase..., fecha). En Torneito muestra además, a la izquierda,
   la clasificación general (https://torneos.retroal.com/api/clasificacion_torneito.php). Se maneja con ← → (sección),
@@ -38,7 +38,7 @@ Se hace desde la propia Batocera con un teclado conectado.
 5. Cuando termine verás "Instalación completada". Si ha creado o activado la colección
    Torneos, preguntará si quieres reiniciar EmulationStation (necesario para que aparezca):
    pulsa Enter para reiniciar. Si no, cierra el terminal y el gestor de archivos.
-6. Si el juego no aparece en Ports: Menú > Configuración de juegos > Actualizar lista de juegos.
+6. Si el juego no aparece en Scripts: Menú > Configuración de juegos > Actualizar lista de juegos.
 
 Se puede ejecutar varias veces sin problema (no duplica nada). Antes de tocar
 gamelist.xml, profiles.ini y es_settings.cfg guarda una copia de seguridad (.bak).

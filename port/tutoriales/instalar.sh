@@ -8,11 +8,38 @@ ORIGEN="$(cd "$(dirname "$0")" && pwd)"
 NOMBRE="- TUTORIALES - "
 APP_DIR=/userdata/system/retroal-tutoriales
 BIN_DIR=/userdata/system/bin
-PORTS=/userdata/roms/ports
+PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
 paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+# Los ports viven en roms/scripts. Si hubiera una instalación anterior en roms/ports, se quitan de
+# allí (ficheros y gamelist) y se actualizan las rutas en las colecciones personalizadas.
+PORTS_ANTIGUO=/userdata/roms/ports
+migrar_de_ports() {
+  local n c
+  for n in "$@"; do
+    rm -f "$PORTS_ANTIGUO/${n}.sh" "$PORTS_ANTIGUO/${n}.sh.keys"
+    for c in "${ES_CONFIG:-/userdata/system/configs/emulationstation}"/collections/custom-*.cfg; do
+      if [ -f "$c" ]; then sed -i "s#^\./roms/ports/${n}\.sh\r\?\$#./roms/scripts/${n}.sh#" "$c"; fi
+    done
+  done
+  if [ -f "$PORTS_ANTIGUO/gamelist.xml" ]; then
+    python3 - "$PORTS_ANTIGUO/gamelist.xml" "$@" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+ruta, nombres = sys.argv[1], ["./" + n + ".sh" for n in sys.argv[2:]]
+arbol = ET.parse(ruta); raiz = arbol.getroot()
+quitados = [g for g in raiz.findall("game") if g.findtext("path") in nombres]
+for g in quitados:
+    raiz.remove(g)
+if quitados:
+    ET.indent(arbol, space="\t")
+    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+    print("Quitados de Ports:", len(quitados))
+PYEOF
+  fi
+}
 
 paso "Comprobando requisitos"
 for cmd in python3 mpv; do
@@ -35,17 +62,18 @@ for b in yt-dlp deno; do
   chmod 755 "$BIN_DIR/$b"
 done
 
-paso "Instalando el port \"$NOMBRE\" en Ports"
+paso "Instalando el port \"$NOMBRE\" en Scripts"
 mkdir -p "$PORTS/images"
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/tutoriales.jpeg" "$ORIGEN/roms/ports/images/tutoriales-vertical.jpeg" "$PORTS/images/"
 
-paso "Registrando el juego en el gamelist.xml de Ports"
+paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
+migrar_de_ports "$NOMBRE"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
 python3 - "$PORTS/gamelist.xml" "$NOMBRE" <<'EOF'
 import os, sys
@@ -123,7 +151,7 @@ if [ -z "$CFG" ]; then
   echo "Colección creada"
 fi
 COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
-ENLACE="./roms/ports/${NOMBRE}.sh"
+ENLACE="./roms/scripts/${NOMBRE}.sh"
 if grep -qxF "$ENLACE" "$CFG"; then
   echo "'$NOMBRE' ya estaba en la colección"
 else
@@ -161,7 +189,7 @@ set +e
 set -e
 set +e
 ( set -e; paso_coleccion )
-[ $? != 0 ] && { FALLOS=1; echo "AVISO: no se pudo crear la colección; el port sigue instalado en Ports."; }
+[ $? != 0 ] && { FALLOS=1; echo "AVISO: no se pudo crear la colección; el port sigue instalado en Scripts."; }
 set -e
 # paso_coleccion corre en un subshell: se recalcula el nombre real aquí
 CFG_REAL=$(find "$ES_CONFIG/collections" -maxdepth 1 -iname "custom-$COLECCION.cfg" | head -1)
@@ -172,7 +200,7 @@ if [ $ES_ACTIVO = 1 ]; then
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
-paso "Instalación completada. Busca '${NOMBRE}' en Ports y en la colección '$COLECCION_REAL' (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+paso "Instalación completada. Busca '${NOMBRE}' en Scripts y en la colección '$COLECCION_REAL' (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
 
 if [ $ES_ACTIVO = 1 ] && [ $FALLOS = 0 ]; then
   echo
@@ -182,26 +210,22 @@ if [ $ES_ACTIVO = 1 ] && [ $FALLOS = 0 ]; then
   case "$RESP" in
     [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation (si no aparece activada, vuelve a ejecutar este instalador con EmulationStation parado)." ;;
     *)
-      # ES reescribe es_settings.cfg al cerrarse y pisaría el cambio. Si este instalador corre
-      # dentro de ES (port "INSTALADOR RETROAL"), parar ES lo mata a él también, así que el
-      # relevo lo hace un script desacoplado (setsid) que sobrevive: para ES, activa y arranca.
-      RELEVO=/tmp/retroal-reiniciar-es.sh
+      # ES reescribe es_settings.cfg al cerrarse y pisaría el cambio. Cada instalador deja un script
+      # por colección en RELEVO_DIR; luego se para ES, se aplican todos y se arranca de nuevo. Si este
+      # instalador corre dentro de ES (port INSTALADOR RETROAL), parar ES lo mata a él también, así
+      # que con terminal el relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.
+      RELEVO_DIR=/tmp/retroal-relevo.d
+      mkdir -p "$RELEVO_DIR"
       {
         echo '#!/bin/bash'
         echo "ES_CONFIG='$ES_CONFIG'; COLECCION_REAL='$COLECCION_REAL'"
         declare -f activar_coleccion
-        echo 'sleep 4'
-        echo '/etc/init.d/S31emulationstation stop >/dev/null 2>&1 || batocera-es-swissknife --shutdown >/dev/null 2>&1'
-        echo 'sleep 4'
         echo 'activar_coleccion >/dev/null 2>&1'
-        echo '/etc/init.d/S31emulationstation start >/dev/null 2>&1'
-      } > "$RELEVO"
+      } > "$RELEVO_DIR/$COLECCION_REAL.sh"
       if [ -t 0 ]; then
-        setsid nohup bash "$RELEVO" >/dev/null 2>&1 < /dev/null &
+        setsid nohup bash -c "sleep 3; killall emulationstation >/dev/null 2>&1; for i in \$(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; for f in $RELEVO_DIR/*.sh; do bash \"\$f\"; done; rm -rf $RELEVO_DIR" >/dev/null 2>&1 < /dev/null &
         echo "EmulationStation se reiniciará en unos segundos con la colección activada."
       else
-        # Sin terminal (lanzado desde el port INSTALADOR RETROAL): no se toca ES ahora; el instalador
-        # ejecutará este relevo al salir.
         echo "EmulationStation se reiniciará al salir del instalador para activar la colección."
       fi
       ;;

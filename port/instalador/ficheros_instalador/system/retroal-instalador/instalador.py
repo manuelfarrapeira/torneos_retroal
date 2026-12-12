@@ -30,6 +30,8 @@ BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalad
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
 REGISTRY = os.path.join(BASE_DIR, "instalados.json")
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
+# Los instalar.sh dejan aquí un script por colección a activar; se aplican al salir reiniciando ES
+RELEVO_DIR = "/tmp/retroal-relevo.d"
 
 BG = (10, 10, 28)
 PANEL = (22, 22, 52)
@@ -185,6 +187,9 @@ class App:
         self.busy = False
         self.started = 0.0
         self.lock = threading.Lock()
+        self.checked = [set() for _ in TABS]  # índices marcados en cada pestaña
+        self.avisos = []
+        self.install_btn = None
         self.rects = []
         self.tab_rects = []
 
@@ -267,6 +272,7 @@ class App:
                 with self.lock:
                     self.lists[idx] = {"items": items, "sel": 0, "scroll": 0.0,
                                        "status": "" if items else TABS[idx][3]}
+                    self.checked[idx] = set()
             except Exception as e:
                 with self.lock:
                     self.lists[idx] = {"items": [], "sel": 0, "scroll": 0.0,
@@ -282,15 +288,64 @@ class App:
             self.log.append(text)
             self.log = self.log[-200:]
 
+    def toggle(self, i=None):
+        i = self.sel if i is None else i
+        if not self.ports or self.busy:
+            return
+        marks = self.checked[self.tab]
+        marks.symmetric_difference_update({i})
+
+    def toggle_all(self):
+        if not self.ports or self.busy:
+            return
+        marks = self.checked[self.tab]
+        if len(marks) == len(self.ports):
+            marks.clear()
+        else:
+            marks.update(range(len(self.ports)))
+
     def start_install(self):
         if self.busy or not self.ports:
             return
-        port = self.ports[self.sel]
+        marks = sorted(i for i in self.checked[self.tab] if i < len(self.ports))
+        if not marks:  # sin marcar nada se instala el elegido
+            marks = [self.sel]
+        kind = TABS[self.tab][0]
+        queue = [(self.ports[i], kind) for i in marks]
+        self.checked[self.tab].clear()
         self.busy = True
         self.started = time.time()
         self.mode = "install"
         self.log, self.state, self.progress = [], "", None
-        threading.Thread(target=self.install, args=(port, TABS[self.tab][0]), daemon=True).start()
+        threading.Thread(target=self.install_all, args=(queue,), daemon=True).start()
+
+    def install_all(self, queue):
+        """Instala en serie todo lo marcado con un único log y al final muestra un resumen."""
+        shutil.rmtree(RELEVO_DIR, ignore_errors=True)
+        results = []  # (titulo, error o None, avisos)
+        try:
+            for n, (port, kind) in enumerate(queue, 1):
+                self.say("=== [%d/%d] %s ===" % (n, len(queue), port["titulo"]))
+                self.avisos = []
+                try:
+                    self.install(port, kind)
+                    self.say("✔ Instalado: " + port["titulo"])
+                    results.append((port["titulo"], None, self.avisos))
+                except Exception as e:
+                    self.say("✘ ERROR en %s: %s" % (port["titulo"], e))
+                    results.append((port["titulo"], str(e), self.avisos))
+            self.say("")
+            self.say("=== RESUMEN ===")
+            for titulo, err, avisos in results:
+                self.say(("✔ " + titulo) if not err else ("✘ %s: %s" % (titulo, err)))
+                for a in avisos:
+                    self.say("   " + a)
+            fallos = sum(1 for r in results if r[1])
+            self.say("%d instalado(s), %d con error" % (len(results) - fallos, fallos))
+            self.state = "error" if fallos == len(results) else ("warn" if fallos else "ok")
+        finally:
+            self.progress = None
+            self.busy = False
 
     def install(self, port, kind):
         work = os.path.join(TMP_DIR, str(port.get("id") or "port"))
@@ -326,39 +381,26 @@ class App:
                 self.say("Copiando a %s…" % SCRIPTS_DIR)
                 for name in copy_scripts(root, SCRIPTS_DIR):
                     self.say("  " + name)
-                self.say("Actualizando la lista de juegos…")
-                self.say("Lista de juegos actualizada" if reload_games() else
-                         "No se pudo actualizar la lista (Menú > Ajustes de juego > Actualizar listas)")
-                self.say("Instalación completada: " + port["titulo"])
                 self.mark_installed(kind, port)
-                self.state = "ok"
                 return
             folder = find_installer(dest)
             if not folder:
                 raise InstallError("Falta el instalar.sh en el paquete '%s'" % port["titulo"])
             self.say("Ejecutando instalar.sh…")
-            try:
-                os.remove("/tmp/retroal-reiniciar-es.sh")
-            except OSError:
-                pass
-            p = subprocess.Popen(["bash", os.path.join(folder, "instalar.sh")], cwd=folder,
+            p = subprocess.Popen(["bash", os.path.join(folder, "instalar.sh")],             cwd=folder, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
             for line in p.stdout:
                 line = line.rstrip()
                 if line:
                     self.say(line)
+                    if line.startswith("!!"):
+                        self.avisos.append(line)
             if p.wait() != 0:
                 raise InstallError("instalar.sh terminó con error (código %d)" % p.returncode)
-            self.say("Instalación completada: " + port["titulo"])
             self.mark_installed(kind, port)
-            self.state = "ok"
-        except Exception as e:
-            self.say("ERROR: %s" % e)
-            self.state = "error"
         finally:
             shutil.rmtree(work, ignore_errors=True)
             self.progress = None
-            self.busy = False
 
     def mark_installed(self, kind, port):
         try:
@@ -416,7 +458,7 @@ class App:
         tf, bf = self.font(38, True), self.font(26)
         cards, y = [], 0
         for p in ports:
-            lines = self.wrap(bf, p.get("resumen", ""), width - int(60 * s))
+            lines = self.wrap(bf, p.get("resumen", ""), width - int(120 * s))
             hh = int(40 * s) + tf.get_linesize() + len(lines) * bf.get_linesize()
             cards.append((y, hh, lines))
             y += hh + int(20 * s)
@@ -436,6 +478,15 @@ class App:
             pg.draw.rect(scr, ACCENT if sel else PANEL_BORDER, r, width=max(2, int((5 if sel else 2) * s)),
                          border_radius=int(14 * s))
             x, yy = r.x + int(30 * s), r.y + int(20 * s)
+            box = int(40 * s)
+            cb = pg.Rect(x, yy + (tf.get_linesize() - box) // 2, box, box)
+            marcado = i in self.checked[self.tab]
+            pg.draw.rect(scr, BG, cb, border_radius=int(6 * s))
+            pg.draw.rect(scr, OK if marcado else PANEL_BORDER, cb, width=max(2, int(3 * s)), border_radius=int(6 * s))
+            if marcado:
+                pg.draw.lines(scr, OK, False, [(cb.x + box * 0.2, cb.y + box * 0.55), (cb.x + box * 0.42, cb.y + box * 0.78),
+                                              (cb.x + box * 0.82, cb.y + box * 0.25)], max(3, int(5 * s)))
+            x += box + int(24 * s)
             scr.blit(tf.render(ports[i]["titulo"], True, ACCENT if sel else TEXT), (x, yy))
             st, have = install_status(kind, ports[i], reg)
             if st:
@@ -453,8 +504,19 @@ class App:
                 yy += bf.get_linesize()
             self.rects.append((r, i))
         scr.set_clip(None)
-        self.draw_hints([("leftright", "Pestaña"), ("updown", "Elegir"), ("b", "Instalar"),
-                         ("start", "Recargar"), ("a", "Salir")],
+        n = len([i for i in self.checked[self.tab] if i < len(ports)])
+        if ports:
+            label = "INSTALAR (%d)" % n if n else "INSTALAR"
+            bt = self.font(30, True).render(label, True, BG)
+            br = pg.Rect(0, 0, bt.get_width() + int(60 * s), int(54 * s))
+            br.bottomright = (self.w - margin, self.h - int(24 * s))
+            pg.draw.rect(scr, ACCENT if n else OK, br, border_radius=int(10 * s))
+            scr.blit(bt, (br.centerx - bt.get_width() // 2, br.centery - bt.get_height() // 2))
+            self.install_btn = br
+        else:
+            self.install_btn = None
+        self.draw_hints([("leftright", "Pestaña"), ("updown", "Elegir"), ("b", "Marcar"), ("x", "Todos"),
+                         ("start", "Instalar"), ("a", "Salir")],
                         margin, self.h - int(70 * s), self.font(26))
 
     def draw_install(self):
@@ -470,7 +532,9 @@ class App:
         maxl = max(1, (box.height - int(120 * s)) // lh)
         y = box.y + int(20 * s)
         for ln in log[-maxl:]:
-            col = ERR if ln.startswith(("ERROR", "!!")) else (OK if ln.startswith("Instalación completada") else TEXT)
+            col = ERR if ln.startswith(("ERROR", "!!", "✘")) else (
+                OK if ln.startswith(("✔", "Instalación completada")) else (
+                    ACCENT if ln.startswith("===") else TEXT))
             scr.blit(f.render(ln[:140], True, col), (box.x + int(24 * s), y))
             y += lh
         if self.progress is not None:
@@ -483,8 +547,9 @@ class App:
             dots = "." * (int(time.time() * 2) % 4)
             scr.blit(f.render("Trabajando" + dots, True, MUTED), (box.x + int(24 * s), box.bottom - int(70 * s)))
         elif self.state:
-            msg = "Instalación completada" if self.state == "ok" else "La instalación ha fallado"
-            scr.blit(self.font(34, True).render(msg, True, OK if self.state == "ok" else ERR),
+            msg = {"ok": "Instalación completada", "warn": "Completada con errores"}.get(self.state, "La instalación ha fallado")
+            colr = {"ok": OK, "warn": WARN}.get(self.state, ERR)
+            scr.blit(self.font(34, True).render(msg, True, colr),
                      (box.x + int(24 * s), box.bottom - int(75 * s)))
         if self.locked():
             msg = self.font(26).render("Instalando… no salgas hasta que termine", True, MUTED)
@@ -553,8 +618,12 @@ def main():
                     app.change_tab(-1)
                 elif e.key in (pygame.K_RIGHT, pygame.K_PAGEDOWN, pygame.K_TAB):
                     app.change_tab(1)
-                elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     app.start_install()
+                elif e.key == pygame.K_SPACE:
+                    app.toggle()
+                elif e.key == pygame.K_a:
+                    app.toggle_all()
                 elif e.key == pygame.K_F5:
                     app.load()
             elif e.type == pygame.JOYHATMOTION:
@@ -566,12 +635,16 @@ def main():
                 if e.button == 1:
                     running = False
                 elif e.button == 0:
+                    app.toggle()
+                elif e.button == 3:
+                    app.toggle_all()
+                elif e.button == 7:
                     app.start_install()
                 elif e.button == 4:
                     app.change_tab(-1)
                 elif e.button == 5:
                     app.change_tab(1)
-                elif e.button in (6, 7):
+                elif e.button == 6:
                     app.load()
             elif e.type == pygame.JOYAXISMOTION:
                 now = time.time()
@@ -592,21 +665,26 @@ def main():
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):
                         app.sel = i
-                        app.start_install()
+                        app.toggle(i)
+                if app.install_btn and app.install_btn.collidepoint(e.pos):
+                    app.start_install()
         app.draw()
         pygame.display.flip()
     pygame.quit()
     al_salir()
 
 
-RELEVO_ES = "/tmp/retroal-reiniciar-es.sh"
+RELEVO_ES = (
+    "sleep 3; killall emulationstation >/dev/null 2>&1; "
+    "for i in $(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; "
+    "for f in %s/*.sh; do bash \"$f\"; done; rm -rf %s" % (RELEVO_DIR, RELEVO_DIR))
 
 
 def al_salir():
-    """Al salir: si un instalar.sh dejó pendiente reiniciar ES (para activar colecciones) lo hace
-    desacoplado; si no, recarga las listas de juegos."""
-    if os.path.exists(RELEVO_ES):
-        subprocess.Popen(["bash", RELEVO_ES], start_new_session=True, stdin=subprocess.DEVNULL,
+    """Al salir: si algún instalar.sh dejó colecciones por activar, reinicia ES (desacoplado) aplicándolas;
+    si no, recarga las listas de juegos."""
+    if os.path.isdir(RELEVO_DIR) and any(n.endswith(".sh") for n in os.listdir(RELEVO_DIR)):
+        subprocess.Popen(["bash", "-c", RELEVO_ES], start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         reload_games()

@@ -164,7 +164,7 @@ peculiaridades del hosting.
 Cuando el usuario habla de **"Batocera"** se refiere a su consola/máquina
 arcade con Batocera (v43) y EmulationStation, en la red local (hostname
 `batocera`). Cuando habla de **"los ports"** se refiere a los ports de
-Batocera (menú *Ports*, scripts `.sh` en `/userdata/roms/ports/`) que
+Batocera (scripts `.sh` en `/userdata/roms/scripts/`, sistema *Scripts*; antes estaban en *Ports*, y los instaladores migran los antiguos) que
 muestran contenido de Arcades Retroal. Su código vive en este repositorio,
 en la carpeta `port/` de la raíz, con una subcarpeta por port
 (`port/tutoriales`, `port/torneos`, `port/grabaciones`; al crear uno nuevo, una
@@ -188,7 +188,7 @@ ni se despliegan con `deploy.ps1`.
 Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
 (720p máx., sin descargarlos), sin navegador. Instalación: ver la nota común más abajo.
 - `roms/ports/- TUTORIALES - .sh` (lanzador) e `images/` (carátula)
-  → `/userdata/roms/ports/`
+  → `/userdata/roms/scripts/`
 - `system/retroal-tutoriales/tutoriales.py` (app) y `mpv-input.conf`
   → `/userdata/system/retroal-tutoriales/`
 - `system/bin/yt-dlp` y `deno` → `/userdata/system/bin/`

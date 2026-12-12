@@ -10,11 +10,38 @@ ORIGEN="$(cd "$(dirname "$0")" && pwd)/ficheros_instalador"
 NOMBRE="- INSTALADOR RETROAL - "
 NOMBRE_ANTIGUO="- INSTALAR PORTS - "
 APP_DIR=/userdata/system/retroal-instalador
-PORTS=/userdata/roms/ports
+PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
 paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+# Los ports viven en roms/scripts. Si hubiera una instalación anterior en roms/ports, se quitan de
+# allí (ficheros y gamelist) y se actualizan las rutas en las colecciones personalizadas.
+PORTS_ANTIGUO=/userdata/roms/ports
+migrar_de_ports() {
+  local n c
+  for n in "$@"; do
+    rm -f "$PORTS_ANTIGUO/${n}.sh" "$PORTS_ANTIGUO/${n}.sh.keys"
+    for c in "${ES_CONFIG:-/userdata/system/configs/emulationstation}"/collections/custom-*.cfg; do
+      if [ -f "$c" ]; then sed -i "s#^\./roms/ports/${n}\.sh\r\?\$#./roms/scripts/${n}.sh#" "$c"; fi
+    done
+  done
+  if [ -f "$PORTS_ANTIGUO/gamelist.xml" ]; then
+    python3 - "$PORTS_ANTIGUO/gamelist.xml" "$@" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+ruta, nombres = sys.argv[1], ["./" + n + ".sh" for n in sys.argv[2:]]
+arbol = ET.parse(ruta); raiz = arbol.getroot()
+quitados = [g for g in raiz.findall("game") if g.findtext("path") in nombres]
+for g in quitados:
+    raiz.remove(g)
+if quitados:
+    ET.indent(arbol, space="\t")
+    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+    print("Quitados de Ports:", len(quitados))
+PYEOF
+  fi
+}
 
 paso "Comprobando requisitos"
 for cmd in python3 curl unrar; do
@@ -30,18 +57,19 @@ mkdir -p "$APP_DIR/iconos"
 cp "$ORIGEN/system/retroal-instalador/iconos/"*.png "$APP_DIR/iconos/"
 
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
-paso "Instalando el port \"$NOMBRE\" en Ports"
+paso "Instalando el port \"$NOMBRE\" en Scripts"
 mkdir -p "$PORTS/images"
 rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh"
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
 
-paso "Registrando el juego en el gamelist.xml de Ports"
+paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
+migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
 python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" <<'EOF'
 import os, sys
@@ -85,4 +113,4 @@ if [ $ES_ACTIVO = 1 ]; then
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
-paso "Instalación completada. Busca '${NOMBRE}' en Ports (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+paso "Instalación completada. Busca '${NOMBRE}' en Scripts (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."

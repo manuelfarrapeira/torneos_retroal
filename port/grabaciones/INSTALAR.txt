@@ -24,7 +24,7 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
      bash /userdata/instalador-grabaciones/instalar.sh
    Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-grabaciones/instalar.sh
 3. El instalador copia la aplicación a /userdata/system/retroal-grabaciones, el port y sus
-   imágenes a /userdata/roms/ports, los registra en gamelist.xml (con copia .bak, sin pisar
+   imágenes a /userdata/roms/scripts, los registra en gamelist.xml (con copia .bak, sin pisar
    lo que ya exista) y recarga EmulationStation. Se puede ejecutar varias veces.
 4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
    Puedes borrar después la carpeta /userdata/instalador-grabaciones.

@@ -18,7 +18,7 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
      bash /userdata/instalador-tutoriales/instalar.sh
    Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-tutoriales/instalar.sh
 3. El instalador copia la aplicación a /userdata/system/retroal-tutoriales, yt-dlp y deno a
-   /userdata/system/bin (con permisos de ejecución), el port y su imagen a /userdata/roms/ports,
+   /userdata/system/bin (con permisos de ejecución), el port y su imagen a /userdata/roms/scripts,
    lo registra en gamelist.xml (con copia .bak, sin pisar lo que ya exista), crea y activa la
    colección "Tutoriales" con el port, y recarga/reinicia EmulationStation. Se puede ejecutar varias veces.
 4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
