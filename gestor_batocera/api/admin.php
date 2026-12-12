@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $filas = $db->query('SELECT id, titulo, enlace, orden FROM tutoriales ORDER BY orden, id')->fetchAll();
         ok(['items' => $filas]);
     }
-    $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, orden FROM elementos WHERE seccion = ? ORDER BY orden, id');
+    $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden FROM elementos WHERE seccion = ? ORDER BY orden, id');
     $st->execute([$seccion]);
     $filas = $st->fetchAll();
     foreach ($filas as &$f) $f['existe'] = ficheroExiste($seccion, $f['fichero']);
@@ -63,17 +63,23 @@ $resumen = trim((string) ($b['resumen'] ?? ''));
 $fichero = trim((string) ($b['fichero'] ?? ''));
 $version = strtoupper(trim((string) ($b['version'] ?? '')));
 if ($version !== '' && !preg_match('/^V[0-9]{1,8}$/', $version)) fail('La versión debe ser V seguida de un número (ej. V1)');
+$desde = trim((string) ($b['bat_desde'] ?? ''));
+$hasta = trim((string) ($b['bat_hasta'] ?? ''));
+foreach ([$desde, $hasta] as $v) {
+    if ($v !== '' && !preg_match('/^[0-9]{1,3}$/', $v)) fail('Las versiones de Batocera deben ser un número (ej. 41)');
+}
+if ($desde !== '' && $hasta !== '' && (int) $desde > (int) $hasta) fail('"Desde" no puede ser mayor que "Hasta"');
 if (mb_strlen($resumen) > 3000) fail('El resumen es demasiado largo (máx. 3000 caracteres)');
 if ($fichero === '') fail('El nombre del fichero es obligatorio');
 if (!ficheroSeguro($fichero)) fail('Nombre de fichero no válido (sin rutas ni caracteres raros)');
 if (!ficheroExiste($seccion, $fichero)) fail("El fichero '$fichero' no existe en descargas/$seccion (súbelo antes por FTP)");
 
 if ($id) {
-    $db->prepare('UPDATE elementos SET titulo = ?, resumen = ?, fichero = ?, version = ?, orden = ? WHERE id = ? AND seccion = ?')
-       ->execute([$titulo, $resumen, $fichero, $version, $orden, $id, $seccion]);
+    $db->prepare('UPDATE elementos SET titulo = ?, resumen = ?,     fichero = ?, version = ?, bat_desde = ?, bat_hasta = ?, orden = ? WHERE id = ? AND seccion = ?')
+           ->execute([$titulo, $resumen, $fichero, $version, $desde, $hasta, $orden, $id, $seccion]);
 } else {
-    $db->prepare('INSERT INTO elementos (seccion, titulo, resumen, fichero, version, orden) VALUES (?, ?, ?, ?, ?, ?)')
-       ->execute([$seccion, $titulo, $resumen, $fichero, $version, $orden]);
+        $db->prepare('INSERT INTO elementos (seccion, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+           ->execute([$seccion, $titulo, $resumen, $fichero, $version, $desde, $hasta, $orden]);
     $id = (int) $db->lastInsertId();
 }
 ok(['ok' => true, 'id' => $id]);

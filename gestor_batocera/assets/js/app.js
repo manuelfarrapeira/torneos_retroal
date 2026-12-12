@@ -85,6 +85,7 @@
             <p>${esc(it.resumen)}</p>
             <p class="meta">FICHERO: ${esc(it.fichero)}
               ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
+          ${esTut ? '' : `<p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>`}
           <p class="meta">ORDEN: ${it.orden}</p>
         </div>
         <div class="acciones-item">
@@ -102,6 +103,8 @@
     $('f-resumen').value = it ? (it.resumen || '') : '';
     $('f-fichero').value = it ? (it.fichero || '') : '';
     $('f-version').value = it ? (it.version || '') : 'V1';
+    $('f-desde').value = it ? (it.bat_desde || '') : '';
+    $('f-hasta').value = it ? (it.bat_hasta || '') : '';
     $('f-enlace').value = it ? (it.enlace || '') : '';
     $('f-orden').value = it ? it.orden : (items.reduce((m, x) => Math.max(m, x.orden), 0) + 1);
     $('carpeta').textContent = SECCIONES[seccion].carpeta || '';
@@ -175,6 +178,8 @@
       datos.resumen = $('f-resumen').value;
       datos.fichero = $('f-fichero').value;
       datos.version = $('f-version').value;
+      datos.bat_desde = $('f-desde').value;
+      datos.bat_hasta = $('f-hasta').value;
     }
     try {
       await api('api/admin.php', datos);

@@ -65,6 +65,10 @@ function db(): PDO {
     // Migración: columna de versión añadida después de crear la tabla
     $cols = array_column($db->query('PRAGMA table_info(elementos)')->fetchAll(), 'name');
     if (!in_array('version', $cols, true)) $db->exec('ALTER TABLE elementos ADD COLUMN version TEXT NOT NULL DEFAULT ""');
+    // Rango de versiones de Batocera (número mayor, ej. 43) para las que es válido; vacío = sin límite
+    foreach (['bat_desde', 'bat_hasta'] as $c) {
+        if (!in_array($c, $cols, true)) $db->exec("ALTER TABLE elementos ADD COLUMN $c TEXT NOT NULL DEFAULT ''");
+    }
     $db->exec('CREATE TABLE IF NOT EXISTS tutoriales (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         titulo TEXT NOT NULL,

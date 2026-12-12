@@ -155,3 +155,6 @@ a.boton { display: inline-block; text-decoration: none; }
 .aviso.mal { box-shadow: 0 0 20px rgba(255, 77, 94, .6); }
 
 .version { font-size: 11px; color: #000; background: var(--verde); padding: 3px 6px; margin-left: 8px; vertical-align: middle; }
+
+.solo-elementos[hidden] { display: none; }
+div.solo-elementos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

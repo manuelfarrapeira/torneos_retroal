@@ -1,6 +1,6 @@
 <?php
 // API pública de solo lectura de una sección ($seccion la define cada info_*.php).
-//   GET info_<seccion>.php                 -> [{id, titulo, resumen, version, enlace}, ...]
+//   GET info_<seccion>.php                 -> [{id, titulo, resumen, version, batocera_desde, batocera_hasta, enlace}, ...]
 //   GET info_<seccion>.php?descargar=<id>  -> descarga el fichero
 // Solo se publican los elementos cuyo fichero existe en descargas/<seccion>.
 require __DIR__ . '/common.php';
@@ -9,7 +9,7 @@ if (!isset($seccion) || !in_array($seccion, SECCIONES, true)) fail('Sección no 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') fail('Método no permitido', 405);
 
 $db = db();
-$st = $db->prepare('SELECT id, titulo, resumen, fichero, version FROM elementos WHERE seccion = ? ORDER BY orden, id');
+$st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta FROM elementos WHERE seccion = ? ORDER BY orden, id');
 $st->execute([$seccion]);
 $filas = array_values(array_filter($st->fetchAll(), fn($f) => ficheroExiste($seccion, $f['fichero'])));
 
@@ -37,5 +37,7 @@ ok(array_map(fn($f) => [
     'titulo' => $f['titulo'],
     'resumen' => $f['resumen'],
     'version' => $f['version'],
+    'batocera_desde' => $f['bat_desde'],
+    'batocera_hasta' => $f['bat_hasta'],
     'enlace' => $base . '?descargar=' . $f['id'],
 ], $filas));
