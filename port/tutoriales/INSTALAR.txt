@@ -7,6 +7,7 @@ Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
 CONTENIDO
   instalar.sh                  -> instalador (hace todo lo de abajo)
   system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf
+  coleccion-Tutoriales\        -> logo y fondo de la colección "Tutoriales" para el tema 00-RETROAL-THEME
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube)
   roms\ports\                  -> "- TUTORIALES - .sh" e images\tutoriales.jpeg y tutoriales-vertical.jpeg
 
@@ -18,8 +19,8 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
    Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-tutoriales/instalar.sh
 3. El instalador copia la aplicación a /userdata/system/retroal-tutoriales, yt-dlp y deno a
    /userdata/system/bin (con permisos de ejecución), el port y su imagen a /userdata/roms/ports,
-   lo registra en gamelist.xml (con copia .bak, sin pisar lo que ya exista) y recarga
-   EmulationStation. Se puede ejecutar varias veces.
+   lo registra en gamelist.xml (con copia .bak, sin pisar lo que ya exista), crea y activa la
+   colección "Tutoriales" con el port, y recarga/reinicia EmulationStation. Se puede ejecutar varias veces.
 4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
    Puedes borrar después la carpeta /userdata/instalador-tutoriales.
 MANDO / TECLADO

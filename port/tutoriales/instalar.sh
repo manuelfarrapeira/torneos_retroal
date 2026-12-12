@@ -80,9 +80,130 @@ arbol.write(ruta, encoding="utf-8", xml_declaration=True)
 print("Juego registrado:", path)
 EOF
 
+ES_CONFIG=/userdata/system/configs/emulationstation
+TEMAS=/userdata/themes
+COLECCION=Tutoriales
+
+# Marca la colección como activa en es_settings.cfg (imprime 1 si cambió algo, 0 si ya estaba)
+activar_coleccion() {
+python3 - "$ES_CONFIG/es_settings.cfg" "$COLECCION_REAL" <<'EOF'
+import os, sys
+import xml.etree.ElementTree as ET
+ruta, coleccion = sys.argv[1], sys.argv[2]
+if os.path.exists(ruta):
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+else:
+    raiz = ET.Element("config"); arbol = ET.ElementTree(raiz)
+nodo = next((n for n in raiz.findall("string") if n.get("name") == "CollectionSystemsCustom"), None)
+if nodo is None:
+    nodo = ET.SubElement(raiz, "string", name="CollectionSystemsCustom", value="")
+actuales = [c for c in nodo.get("value", "").split(",") if c]
+if coleccion in actuales:
+    print(0)
+else:
+    if os.path.exists(ruta):
+        import shutil, time
+        shutil.copy(ruta, ruta + ".bak-" + time.strftime("%Y%m%d%H%M%S"))
+    nodo.set("value", ",".join(actuales + [coleccion]))
+    ET.indent(arbol, space="\t")
+    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+    print(1)
+EOF
+}
+
+COLECCION_REAL=$COLECCION
+paso_coleccion() {
+paso "Colección '$COLECCION'"
+mkdir -p "$ES_CONFIG/collections"
+# Reutilizar la colección si ya existe aunque esté escrita con otras mayúsculas/minúsculas
+CFG=$(find "$ES_CONFIG/collections" -maxdepth 1 -iname "custom-$COLECCION.cfg" | head -1)
+if [ -z "$CFG" ]; then
+  CFG="$ES_CONFIG/collections/custom-$COLECCION.cfg"
+  : > "$CFG"
+  echo "Colección creada"
+fi
+COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
+ENLACE="./roms/ports/${NOMBRE}.sh"
+if grep -qxF "$ENLACE" "$CFG"; then
+  echo "'$NOMBRE' ya estaba en la colección"
+else
+  [ -s "$CFG" ] && [ -n "$(tail -c1 "$CFG")" ] && echo >> "$CFG"
+  echo "$ENLACE" >> "$CFG"
+  echo "'$NOMBRE' añadido a la colección"
+fi
+activar_coleccion >/dev/null
+echo "Colección activada en EmulationStation"
+}
+
+paso_imagenes_tema() {
+TEMA=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' "$ES_CONFIG/es_settings.cfg" 2>/dev/null | head -n1)
+TEMA_DIR="$TEMAS/$TEMA"
+paso "Imágenes de la colección en el tema activo (${TEMA:-predeterminado})"
+if [ -z "$TEMA" ] || [ ! -d "$TEMA_DIR" ]; then
+  echo "AVISO: el tema activo no está en $TEMAS (tema del sistema); no se copian las imágenes de la colección."
+elif [ ! -d "$TEMA_DIR/art/logos" ] || [ ! -d "$TEMA_DIR/system" ]; then
+  echo "AVISO: el tema '$TEMA' no usa la estructura de 00-RETROAL-THEME; no se copian las imágenes de la colección."
+else
+  ART="$ORIGEN/coleccion-Tutoriales"
+  for variante in Tutoriales tutoriales custom-Tutoriales custom-tutoriales; do
+    cp "$ART/art/logos/Tutoriales.png" "$TEMA_DIR/art/logos/$variante.png"
+    mkdir -p "$TEMA_DIR/system/$variante"
+    cp "$ART/system/Tutoriales/"* "$TEMA_DIR/system/$variante/"
+  done
+  echo "Imágenes copiadas en $TEMA"
+fi
+}
+
+FALLOS=0
+set +e
+( set -e; paso_imagenes_tema )
+[ $? != 0 ] && echo "AVISO: no se pudieron copiar las imágenes de la colección."
+set -e
+set +e
+( set -e; paso_coleccion )
+[ $? != 0 ] && { FALLOS=1; echo "AVISO: no se pudo crear la colección; el port sigue instalado en Ports."; }
+set -e
+# paso_coleccion corre en un subshell: se recalcula el nombre real aquí
+CFG_REAL=$(find "$ES_CONFIG/collections" -maxdepth 1 -iname "custom-$COLECCION.cfg" | head -1)
+[ -n "$CFG_REAL" ] && COLECCION_REAL=$(basename "$CFG_REAL" .cfg) && COLECCION_REAL=${COLECCION_REAL#custom-}
+
 if [ $ES_ACTIVO = 1 ]; then
   paso "Recargando la lista de juegos de EmulationStation"
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
-paso "Instalación completada. Busca '${NOMBRE}' en Ports (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+paso "Instalación completada. Busca '${NOMBRE}' en Ports y en la colección '$COLECCION_REAL' (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+
+if [ $ES_ACTIVO = 1 ] && [ $FALLOS = 0 ]; then
+  echo
+  echo "Para que aparezca la colección hay que reiniciar EmulationStation."
+  RESP=s
+  if [ -t 0 ]; then read -r -p "¿Reiniciar EmulationStation ahora? [S/n] " RESP; fi
+  case "$RESP" in
+    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation (si no aparece activada, vuelve a ejecutar este instalador con EmulationStation parado)." ;;
+    *)
+      # ES reescribe es_settings.cfg al cerrarse y pisaría el cambio. Si este instalador corre
+      # dentro de ES (port "INSTALADOR RETROAL"), parar ES lo mata a él también, así que el
+      # relevo lo hace un script desacoplado (setsid) que sobrevive: para ES, activa y arranca.
+      RELEVO=/tmp/retroal-reiniciar-es.sh
+      {
+        echo '#!/bin/bash'
+        echo "ES_CONFIG='$ES_CONFIG'; COLECCION_REAL='$COLECCION_REAL'"
+        declare -f activar_coleccion
+        echo 'sleep 4'
+        echo '/etc/init.d/S31emulationstation stop >/dev/null 2>&1 || batocera-es-swissknife --shutdown >/dev/null 2>&1'
+        echo 'sleep 4'
+        echo 'activar_coleccion >/dev/null 2>&1'
+        echo '/etc/init.d/S31emulationstation start >/dev/null 2>&1'
+      } > "$RELEVO"
+      if [ -t 0 ]; then
+        setsid nohup bash "$RELEVO" >/dev/null 2>&1 < /dev/null &
+        echo "EmulationStation se reiniciará en unos segundos con la colección activada."
+      else
+        # Sin terminal (lanzado desde el port INSTALADOR RETROAL): no se toca ES ahora; el instalador
+        # ejecutará este relevo al salir.
+        echo "EmulationStation se reiniciará al salir del instalador para activar la colección."
+      fi
+      ;;
+  esac
+fi

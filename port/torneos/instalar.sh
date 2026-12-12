@@ -138,21 +138,35 @@ done
 
 # Juegos arcade de la colección: solo se añaden los que existen en esta Batocera.
 LISTA="$ORIGEN/juegos-torneos.txt"
-if [ -f "$LISTA" ]; then
-  ANADIDOS=0; OMITIDOS=0
+if [ ! -f "$LISTA" ]; then
+  echo "AVISO: no se encuentra $LISTA; no se añaden los juegos arcade (copia la carpeta 'archivos' completa)."
+else
+  ANADIDOS=0; OMITIDOS=0; YAESTABAN=0
   while IFS= read -r ENLACE || [ -n "$ENLACE" ]; do
-    ENLACE=$(printf '%s' "$ENLACE" | tr -d '\r')
+    ENLACE=$(printf '%s' "$ENLACE" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     [ -z "$ENLACE" ] && continue
-    if [ ! -f "/userdata/${ENLACE#./}" ]; then OMITIDOS=$((OMITIDOS+1)); continue; fi
-    grep -qxF "$ENLACE" "$CFG" && continue
+    if [ ! -f "/userdata/${ENLACE#./}" ]; then
+      # Si la ROM está en otra carpeta de sistema, se busca por nombre
+      ALT=$(find /userdata/roms -maxdepth 2 -type f -iname "$(basename "$ENLACE")" 2>/dev/null | head -n1 || true)
+      if [ -z "$ALT" ]; then echo "  No encontrada: $ENLACE"; OMITIDOS=$((OMITIDOS+1)); continue; fi
+      ENLACE="./${ALT#/userdata/}"
+    fi
+    if grep -qxF "$ENLACE" "$CFG"; then YAESTABAN=$((YAESTABAN+1)); continue; fi
     [ -s "$CFG" ] && [ -n "$(tail -c1 "$CFG")" ] && echo >> "$CFG"
     echo "$ENLACE" >> "$CFG"
     ANADIDOS=$((ANADIDOS+1))
   done < "$LISTA"
-  echo "Juegos añadidos a la colección: $ANADIDOS (sin la ROM, omitidos: $OMITIDOS)"
+  echo "Juegos añadidos a la colección: $ANADIDOS (ya estaban: $YAESTABAN, sin la ROM: $OMITIDOS)"
 fi
 
-CAMBIO_AJUSTES=$(python3 - "$ES_CONFIG/es_settings.cfg" "$COLECCION_REAL" <<'EOF'
+CAMBIO_AJUSTES=$(activar_coleccion)
+[ "$CAMBIO_AJUSTES" = 1 ] && echo "Colección activada en EmulationStation" || echo "La colección ya estaba activada"
+printf 'COLECCION_REAL=%q; CAMBIO_AJUSTES=%q\n' "$COLECCION_REAL" "$CAMBIO_AJUSTES" > "$ESTADO"
+}
+
+# Marca la colección como activa en es_settings.cfg (imprime 1 si cambió algo, 0 si ya estaba)
+activar_coleccion() {
+python3 - "$ES_CONFIG/es_settings.cfg" "$COLECCION_REAL" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
 ruta, coleccion = sys.argv[1], sys.argv[2]
@@ -175,9 +189,6 @@ else:
     arbol.write(ruta, encoding="utf-8", xml_declaration=True)
     print(1)
 EOF
-)
-[ "$CAMBIO_AJUSTES" = 1 ] && echo "Colección activada en EmulationStation" || echo "La colección ya estaba activada"
-printf 'COLECCION_REAL=%q; CAMBIO_AJUSTES=%q\n' "$COLECCION_REAL" "$CAMBIO_AJUSTES" > "$ESTADO"
 }
 
 paso_imagenes_tema() {
@@ -235,13 +246,36 @@ else
   paso "Instalación completada con avisos. Busca '${NOMBRE}' y '${NOMBRE2}' en Ports. Falló:$FALLOS revisa los mensajes de arriba."
 fi
 
-if [ "$CAMBIO_AJUSTES" = 1 ] && [ $ES_ACTIVO = 1 ]; then
+if [ $ES_ACTIVO = 1 ]; then
   echo
   echo "Para que aparezca la colección hay que reiniciar EmulationStation."
   RESP=s
   if [ -t 0 ]; then read -r -p "¿Reiniciar EmulationStation ahora? [S/n] " RESP; fi
   case "$RESP" in
-    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation." ;;
-    *) batocera-es-swissknife --restart >/dev/null 2>&1 & ;;
+    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation (si no aparece activada, vuelve a ejecutar este instalador con EmulationStation parado)." ;;
+    *)
+      # ES reescribe es_settings.cfg al cerrarse y pisaría el cambio. Si este instalador corre
+      # dentro de ES (port "INSTALADOR RETROAL"), parar ES lo mata a él también, así que el
+      # relevo lo hace un script desacoplado (setsid) que sobrevive: para ES, activa y arranca.
+      RELEVO=/tmp/retroal-reiniciar-es.sh
+      {
+        echo '#!/bin/bash'
+        echo "ES_CONFIG='$ES_CONFIG'; COLECCION_REAL='$COLECCION_REAL'"
+        declare -f activar_coleccion
+        echo 'sleep 4'
+        echo '/etc/init.d/S31emulationstation stop >/dev/null 2>&1 || batocera-es-swissknife --shutdown >/dev/null 2>&1'
+        echo 'sleep 4'
+        echo 'activar_coleccion >/dev/null 2>&1'
+        echo '/etc/init.d/S31emulationstation start >/dev/null 2>&1'
+      } > "$RELEVO"
+      if [ -t 0 ]; then
+        setsid nohup bash "$RELEVO" >/dev/null 2>&1 < /dev/null &
+        echo "EmulationStation se reiniciará en unos segundos con la colección activada."
+      else
+        # Sin terminal (lanzado desde el port INSTALADOR RETROAL): no se toca ES ahora; el instalador
+        # ejecutará este relevo al salir.
+        echo "EmulationStation se reiniciará al salir del instalador para activar la colección."
+      fi
+      ;;
   esac
 fi
