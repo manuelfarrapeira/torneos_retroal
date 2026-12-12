@@ -1,0 +1,39 @@
+PORT "Gestor de Perfiles" PARA BATOCERA (v43)
+============================================
+Permite tener varios perfiles de usuario en la misma Batocera. Al cambiar de perfil se
+guardan y restauran por perfil:
+  - Los gamelist.xml de cada sistema (favoritos, partidas jugadas, última partida...).
+  - Las partidas guardadas (/userdata/saves), sin flatpak ni psvita/ux0.
+  - Las colecciones activas (automáticas y personalizadas) y los sistemas ocultos.
+Las colecciones .xcc son compartidas. El nombre y el avatar del perfil activo se ven en el tema
+00-RETROAL-THEME (your-nickname.xml / your-logo.png; opción "user-username" en "custom").
+Los datos de los perfiles se guardan en /userdata/perfiles.
+
+AVISO: el primer uso copia el estado actual de todos los sistemas al primer perfil y puede tardar
+unos minutos. Cambiar de perfil reinicia EmulationStation.
+
+CONTENIDO
+  instalar.sh                    -> instalador (hace todo lo de abajo)
+  system\gestor-perfiles\        -> gestor_perfiles-v15.py y avatares\ (imágenes de perfil)
+  roms\ports\                    -> "Gestor Perfiles-v15.sh" (+ .keys, mapeo del mando) e images\
+                                    (gestor-perfiles-horizontal.jpeg = fondo, gestor-perfiles-vertical.jpeg = carátula)
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-perfiles (por red a \\BATOCERA\share\,
+   o con un pendrive desde el gestor de archivos de Batocera, F1).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-perfiles/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-perfiles/instalar.sh
+3. El instalador copia la aplicación a /userdata/system/gestor-perfiles, el port y sus imágenes a
+   /userdata/roms/scripts, lo registra en gamelist.xml (con copia .bak, sin pisar lo que ya exista)
+   y recarga EmulationStation. Se puede ejecutar varias veces.
+4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+   Puedes borrar después la carpeta /userdata/instalador-perfiles.
+
+AVATARES
+  Los de la carpeta system\gestor-perfiles\avatares se copian a /userdata/perfiles/imagenes/perfil
+  al abrir el gestor. Para añadir más, déjalos en esa carpeta (PNG o JPG, mejor cuadrados) o copia
+  imágenes a /userdata/perfiles/imagenes/perfil.
+
+MANDO
+  Palanca/cruceta = mover, B = aceptar, A = atrás.
