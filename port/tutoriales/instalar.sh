@@ -221,9 +221,13 @@ if [ $ES_ACTIVO = 1 ] && [ $FALLOS = 0 ]; then
         echo "ES_CONFIG='$ES_CONFIG'; COLECCION_REAL='$COLECCION_REAL'"
         declare -f activar_coleccion
         echo 'activar_coleccion >/dev/null 2>&1'
+        # ES reescribe las colecciones personalizadas al cerrarse: se reponen las líneas que falten
+        echo "CFG_COL='$ES_CONFIG/collections/custom-$COLECCION_REAL.cfg'; LISTA_COL='$RELEVO_DIR/$COLECCION_REAL.lista'"
+        echo 'while IFS= read -r l || [ -n "$l" ]; do [ -z "$l" ] || grep -qxF "$l" "$CFG_COL" || { [ -s "$CFG_COL" ] && [ -n "$(tail -c1 "$CFG_COL")" ] && echo >> "$CFG_COL"; echo "$l" >> "$CFG_COL"; }; done < "$LISTA_COL"'
       } > "$RELEVO_DIR/$COLECCION_REAL.sh"
+      tr -d '\r' < "$ES_CONFIG/collections/custom-$COLECCION_REAL.cfg" > "$RELEVO_DIR/$COLECCION_REAL.lista" 2>/dev/null || true
       if [ -t 0 ]; then
-        setsid nohup bash -c "sleep 3; killall emulationstation >/dev/null 2>&1; for i in \$(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; for f in $RELEVO_DIR/*.sh; do bash \"\$f\"; done; rm -rf $RELEVO_DIR" >/dev/null 2>&1 < /dev/null &
+        setsid nohup bash -c "sleep 1; killall emulationstation >/dev/null 2>&1; for i in \$(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; for f in $RELEVO_DIR/*.sh; do bash \"\$f\"; done; rm -rf $RELEVO_DIR" >/dev/null 2>&1 < /dev/null &
         echo "EmulationStation se reiniciará en unos segundos con la colección activada."
       else
         echo "EmulationStation se reiniciará al salir del instalador para activar la colección."

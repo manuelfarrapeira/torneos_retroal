@@ -9,6 +9,7 @@ https://codefm.synology.me/administrador_batocera/api/info_<pestaña>.php.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,41 @@ FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fo
 
 class InstallError(Exception):
     pass
+
+
+def batocera_version():
+    """Versión mayor de Batocera (p. ej. 43) o None si no se puede determinar."""
+    txt = os.environ.get("RETROAL_BATOCERA_VERSION", "")
+    if not txt:
+        try:
+            with open("/usr/share/batocera/batocera.version", encoding="utf-8") as f:
+                txt = f.read()
+        except OSError:
+            return None
+    m = re.match(r"\s*(\d+)", txt)
+    return int(m.group(1)) if m else None
+
+
+def _num(v):
+    m = re.match(r"\s*(\d+)", str(v or ""))
+    return int(m.group(1)) if m else None
+
+
+def rango_batocera(p):
+    d, h = _num(p.get("batocera_desde")), _num(p.get("batocera_hasta"))
+    if d is None and h is None:
+        return ""
+    if d is not None and h is not None:
+        return "Batocera %d-%d" % (d, h) if d != h else "Batocera %d" % d
+    return "Batocera desde %d" % d if d is not None else "Batocera hasta %d" % h
+
+
+def compatible(p, ver):
+    """True si la versión de Batocera entra en el rango desde/hasta del elemento (sin límite si va vacío)."""
+    if ver is None:
+        return True
+    d, h = _num(p.get("batocera_desde")), _num(p.get("batocera_hasta"))
+    return (d is None or ver >= d) and (h is None or ver <= h)
 
 
 def fetch_ports(api):
@@ -188,7 +224,9 @@ class App:
         self.started = 0.0
         self.lock = threading.Lock()
         self.checked = [set() for _ in TABS]  # índices marcados en cada pestaña
+        self.bat_ver = batocera_version()
         self.avisos = []
+        self.log_off = 0  # líneas desplazadas hacia arriba en el log final
         self.install_btn = None
         self.rects = []
         self.tab_rects = []
@@ -286,11 +324,18 @@ class App:
     def say(self, text):
         with self.lock:
             self.log.append(text)
-            self.log = self.log[-200:]
+            self.log = self.log[-1000:]
+
+    def scroll_log(self, d):
+        if not self.busy:
+            self.log_off = max(0, self.log_off + d)
+
+    def ok_ver(self, i):
+        return 0 <= i < len(self.ports) and compatible(self.ports[i], self.bat_ver)
 
     def toggle(self, i=None):
         i = self.sel if i is None else i
-        if not self.ports or self.busy:
+        if not self.ports or self.busy or not self.ok_ver(i):
             return
         marks = self.checked[self.tab]
         marks.symmetric_difference_update({i})
@@ -299,17 +344,20 @@ class App:
         if not self.ports or self.busy:
             return
         marks = self.checked[self.tab]
-        if len(marks) == len(self.ports):
+        validos = {i for i in range(len(self.ports)) if self.ok_ver(i)}
+        if validos and marks >= validos:
             marks.clear()
         else:
-            marks.update(range(len(self.ports)))
+            marks.update(validos)
 
     def start_install(self):
         if self.busy or not self.ports:
             return
-        marks = sorted(i for i in self.checked[self.tab] if i < len(self.ports))
-        if not marks:  # sin marcar nada se instala el elegido
+        marks = sorted(i for i in self.checked[self.tab] if self.ok_ver(i))
+        if not marks and self.ok_ver(self.sel):  # sin marcar nada se instala el elegido
             marks = [self.sel]
+        if not marks:
+            return
         kind = TABS[self.tab][0]
         queue = [(self.ports[i], kind) for i in marks]
         self.checked[self.tab].clear()
@@ -317,6 +365,7 @@ class App:
         self.started = time.time()
         self.mode = "install"
         self.log, self.state, self.progress = [], "", None
+        self.log_off = 0
         threading.Thread(target=self.install_all, args=(queue,), daemon=True).start()
 
     def install_all(self, queue):
@@ -421,6 +470,9 @@ class App:
         scr.fill(BG)
         title = self.font(46, True).render("INSTALADOR RETROAL", True, ACCENT)
         scr.blit(title, ((self.w - title.get_width()) // 2, int(20 * s)))
+        vt = self.font(28, True).render(
+            "Batocera %s" % self.bat_ver if self.bat_ver is not None else "Batocera ?", True, MUTED)
+        scr.blit(vt, (self.w - vt.get_width() - int(40 * s), int(30 * s)))
         if self.mode == "install":
             self.draw_install()
         else:
@@ -474,22 +526,30 @@ class App:
         for i, (cy, ch, lines) in enumerate(cards):
             r = pg.Rect(margin, top + cy - int(self.scroll), width, ch)
             sel = i == self.sel
-            pg.draw.rect(scr, PANEL, r, border_radius=int(14 * s))
-            pg.draw.rect(scr, ACCENT if sel else PANEL_BORDER, r, width=max(2, int((5 if sel else 2) * s)),
-                         border_radius=int(14 * s))
+            incomp = not compatible(ports[i], self.bat_ver)
+            pg.draw.rect(scr, (60, 18, 28) if incomp else PANEL, r, border_radius=int(14 * s))
+            pg.draw.rect(scr, ERR if incomp else (ACCENT if sel else PANEL_BORDER), r,
+                         width=max(2, int((5 if sel else 2) * s)), border_radius=int(14 * s))
             x, yy = r.x + int(30 * s), r.y + int(20 * s)
             box = int(40 * s)
             cb = pg.Rect(x, yy + (tf.get_linesize() - box) // 2, box, box)
             marcado = i in self.checked[self.tab]
             pg.draw.rect(scr, BG, cb, border_radius=int(6 * s))
-            pg.draw.rect(scr, OK if marcado else PANEL_BORDER, cb, width=max(2, int(3 * s)), border_radius=int(6 * s))
-            if marcado:
+            pg.draw.rect(scr, ERR if incomp else (OK if marcado else PANEL_BORDER), cb, width=max(2, int(3 * s)),
+                         border_radius=int(6 * s))
+            if incomp:
+                pg.draw.line(scr, ERR, (cb.x + box * 0.25, cb.y + box * 0.25), (cb.x + box * 0.75, cb.y + box * 0.75), max(3, int(5 * s)))
+                pg.draw.line(scr, ERR, (cb.x + box * 0.75, cb.y + box * 0.25), (cb.x + box * 0.25, cb.y + box * 0.75), max(3, int(5 * s)))
+            elif marcado:
                 pg.draw.lines(scr, OK, False, [(cb.x + box * 0.2, cb.y + box * 0.55), (cb.x + box * 0.42, cb.y + box * 0.78),
                                               (cb.x + box * 0.82, cb.y + box * 0.25)], max(3, int(5 * s)))
             x += box + int(24 * s)
-            scr.blit(tf.render(ports[i]["titulo"], True, ACCENT if sel else TEXT), (x, yy))
+            scr.blit(tf.render(ports[i]["titulo"], True, ERR if incomp else (ACCENT if sel else TEXT)), (x, yy))
             st, have = install_status(kind, ports[i], reg)
-            if st:
+            if incomp:
+                bt = self.font(26, True).render("✘ NO COMPATIBLE · " + rango_batocera(ports[i]), True, ERR)
+                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
+            elif st:
                 ver = (ports[i].get("version") or "").strip()
                 label = "✔ INSTALADO" + (" " + have if have else "") if st == "ok" else \
                         "⬆ ACTUALIZAR %s → %s" % (have or "?", ver)
@@ -530,8 +590,10 @@ class App:
             log = list(self.log)
         lh = f.get_linesize()
         maxl = max(1, (box.height - int(120 * s)) // lh)
+        self.log_off = max(0, min(self.log_off, len(log) - maxl)) if not self.busy else 0
+        end = len(log) - self.log_off
         y = box.y + int(20 * s)
-        for ln in log[-maxl:]:
+        for ln in log[max(0, end - maxl):end]:
             col = ERR if ln.startswith(("ERROR", "!!", "✘")) else (
                 OK if ln.startswith(("✔", "Instalación completada")) else (
                     ACCENT if ln.startswith("===") else TEXT))
@@ -551,13 +613,17 @@ class App:
             colr = {"ok": OK, "warn": WARN}.get(self.state, ERR)
             scr.blit(self.font(34, True).render(msg, True, colr),
                      (box.x + int(24 * s), box.bottom - int(75 * s)))
+            if self.log_off:
+                ind = f.render("▲ %d líneas más abajo" % self.log_off, True, MUTED)
+                scr.blit(ind, (box.right - ind.get_width() - int(24 * s), box.bottom - int(70 * s)))
         if self.locked():
             msg = self.font(26).render("Instalando… no salgas hasta que termine", True, MUTED)
             scr.blit(msg, (margin, self.h - int(70 * s)))
         elif self.busy:
             self.draw_hints([("a", "Salir (la instalación tarda demasiado)")], margin, self.h - int(70 * s), self.font(26))
         else:
-            self.draw_hints([("b", "Volver"), ("a", "Salir")], margin, self.h - int(70 * s), self.font(26))
+            self.draw_hints([("updown", "Desplazar log"), ("b", "Volver"), ("a", "Salir")], margin,
+                            self.h - int(70 * s), self.font(26))
 
 
 def main():
@@ -602,6 +668,17 @@ def main():
                     continue
                 if e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q):
                     running = False
+                elif e.type == pygame.KEYDOWN and e.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+                    app.scroll_log({pygame.K_UP: 1, pygame.K_DOWN: -1, pygame.K_PAGEUP: 10, pygame.K_PAGEDOWN: -10}[e.key])
+                elif e.type == pygame.JOYHATMOTION and e.value[1]:
+                    app.scroll_log(e.value[1])
+                elif e.type == pygame.JOYAXISMOTION and e.axis == 1 and abs(e.value) > 0.7 and time.time() - last_axis > 0.08:
+                    last_axis = time.time()
+                    app.scroll_log(-1 if e.value > 0 else 1)
+                elif e.type == pygame.MOUSEWHEEL:
+                    app.scroll_log(e.y * 3)
+                elif e.type == pygame.JOYBUTTONDOWN and e.button in (4, 5):
+                    app.scroll_log(10 if e.button == 4 else -10)
                 elif not app.busy and ((e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_SPACE)) or
                                   (e.type == pygame.JOYBUTTONDOWN and e.button == 0)):
                     app.mode = "list"
@@ -675,7 +752,7 @@ def main():
 
 
 RELEVO_ES = (
-    "sleep 3; killall emulationstation >/dev/null 2>&1; "
+    "sleep 0.5; killall emulationstation >/dev/null 2>&1; "
     "for i in $(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; "
     "for f in %s/*.sh; do bash \"$f\"; done; rm -rf %s" % (RELEVO_DIR, RELEVO_DIR))
 
