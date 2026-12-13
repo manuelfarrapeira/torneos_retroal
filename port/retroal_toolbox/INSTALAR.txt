@@ -16,6 +16,9 @@ Instalacion en Batocera:
      (o por terminal: bash /userdata/roms/scripts/instalador_retroal.sh)
   3. Busca "- Retroal ToolBox -" en Scripts (si no aparece: Menu > Ajustes de
      juego > Actualizar listas de juegos).
+  4. Al terminar bien, el instalador se elimina solo ("instalador_retroal.sh" y la
+     carpeta "ficheros_instalador"): ya no hacen falta, la ToolBox queda instalada.
+     Si la instalacion falla, se conservan para poder reintentar.
 
 Manejo: izquierda/derecha cambiar de pestana, arriba/abajo elegir, B instalar,
 START recargar lista, A salir. Durante la instalacion no se puede salir hasta

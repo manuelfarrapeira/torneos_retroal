@@ -115,3 +115,12 @@ if [ $ES_ACTIVO = 1 ]; then
 fi
 
 paso "Instalación completada. Busca '${NOMBRE}' en Scripts (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+
+# Este instalador solo sirve para la primera instalación: si todo ha ido bien (set -e habría abortado
+# antes), se elimina a sí mismo y la carpeta ficheros_instalador. Si algo falla se conservan para reintentar.
+paso "Eliminando el instalador inicial (ya no es necesario)"
+case "$ORIGEN" in
+  */ficheros_instalador) rm -rf "$ORIGEN" ;;
+esac
+rm -f "$0"
+echo "Eliminados: $0 y $ORIGEN"
