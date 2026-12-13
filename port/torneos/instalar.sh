@@ -3,6 +3,7 @@
 #  - "- WEB TORNEOS -" (web de torneos en modo kiosk con Firefox)
 #  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
 #  - "- GRABACIONES -" (partidas grabadas en /userdata/screenshots, reproducidas con mpv)
+#  - "- CARGAR JUEGOS -" (añade a la colección los juegos nuevos publicados en torneos.retroal.com)
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-torneos/instalar.sh
 set -e
@@ -11,6 +12,8 @@ ORIGEN="$(cd "$(dirname "$0")" && pwd)/archivos"
 NOMBRE="- WEB TORNEOS - "
 NOMBRE2="- ULTIMOS RECORDS - "
 NOMBRE3="- GRABACIONES - "
+NOMBRE4="- CARGAR JUEGOS - "
+CARGAR_DIR=/userdata/system/retroal-cargar-juegos
 GRAB_DIR=/userdata/system/retroal-grabaciones
 RECORDS_DIR=/userdata/system/retroal-records
 PORTS=/userdata/roms/scripts
@@ -125,6 +128,17 @@ chmod 755 "$PORTS/${NOMBRE3}.sh"
 cp "$ORIGEN/grabaciones/grabaciones-horizontal.jpeg" "$PORTS/images/grabaciones.jpeg"
 cp "$ORIGEN/grabaciones/grabaciones-vertical.jpeg" "$PORTS/images/grabaciones-vertical.jpeg"
 
+paso "Instalando el port \"$NOMBRE4\" (añade a la colección los juegos nuevos del servicio)"
+mkdir -p "$CARGAR_DIR"
+copiar_texto "$ORIGEN/cargar-juegos/cargar-juegos.py" "$CARGAR_DIR/cargar-juegos.py"
+chmod 755 "$CARGAR_DIR/cargar-juegos.py"
+mkdir -p "$CARGAR_DIR/iconos"
+cp "$ORIGEN/iconos/"*.png "$CARGAR_DIR/iconos/"
+copiar_texto "$ORIGEN/cargar-juegos/cargar-juegos.sh" "$PORTS/${NOMBRE4}.sh"
+chmod 755 "$PORTS/${NOMBRE4}.sh"
+cp "$ORIGEN/cargar-juegos/cargar-juegos-horizontal.jpeg" "$PORTS/images/cargar-juegos.jpeg"
+cp "$ORIGEN/cargar-juegos/cargar-juegos-vertical.jpeg" "$PORTS/images/cargar-juegos-vertical.jpeg"
+
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
 copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
@@ -147,12 +161,12 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Si EmulationStation está abierto, recargar primero para que guarde sus cambios pendientes
 # y no sobrescriba después lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE2" "$NOMBRE3"
+migrar_de_ports "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre1, nombre2, nombre3 = sys.argv[1:5]
+ruta, nombre1, nombre2, nombre3, nombre4 = sys.argv[1:6]
 juegos = [
     (nombre1, "Web oficial de los torneos de Arcades Retroal: consulta las clasificaciones, récords, retos y torneos de los jugadores.",
      "./images/clasificacion-torneos.jpg", "./images/caratula-torneos.jpg"),
@@ -160,6 +174,8 @@ juegos = [
      "./images/ultimos-records-horizontal.jpeg", "./images/ultimos-records-vertical.jpeg"),
     (nombre3, "Grabaciones de partidas de Arcades Retroal: lista los vídeos con el nombre del juego, una imagen y la fecha, y permite reproducirlos o eliminarlos.",
      "./images/grabaciones.jpeg", "./images/grabaciones-vertical.jpeg"),
+    (nombre4, "Carga juegos nuevos en la colección Torneos: consulta torneos.retroal.com, añade los juegos que tengan ROM en esta Batocera, muestra la lista de los añadidos y de los que ya estaban, y reinicia EmulationStation si hay novedades.",
+     "./images/cargar-juegos.jpeg", "./images/cargar-juegos-vertical.jpeg"),
 ]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
@@ -206,7 +222,7 @@ if [ -z "$CFG" ]; then
   echo "Colección creada"
 fi
 COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
-for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3"; do
+for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4"; do
   ENLACE="./roms/scripts/${JUEGO}.sh"
   if grep -qxF "$ENLACE" "$CFG"; then
     echo "'$JUEGO' ya estaba en la colección"
@@ -370,9 +386,9 @@ fi
 
 echo "Registro de la instalación (ficheros copiados y destinos): $LOG"
 if [ -z "$FALLOS" ]; then
-  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}' y '${NOMBRE3}' en Scripts y en la colección '$COLECCION_REAL'."
+  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}' y '${NOMBRE4}' en Scripts y en la colección '$COLECCION_REAL'."
 else
-  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}' y '${NOMBRE3}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
+  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}' y '${NOMBRE4}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
 fi
 
 if [ $ES_ACTIVO = 1 ]; then

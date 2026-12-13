@@ -8,7 +8,7 @@ $ports = [
     [
         'id' => 'torneos',
         'titulo' => 'Torneos',
-        'resumen' => 'Instala en Batocera las colecciones de torneos de Arcades Retroal: "- WEB TORNEOS -" abre la web de torneos en Firefox modo kiosco (la palanca hace de ratón, con leyenda de botones) y "- ULTIMOS RECORDS -" muestra en pantalla los récords de Torneito, Reto y Supertorneos junto a la clasificación general, con caché y refresco automático cada 10 minutos, y "- GRABACIONES -" lista las grabaciones de partidas agrupadas por juego (miniaturas con fecha y duración) y permite reproducirlas con mpv o eliminarlas con confirmación. Crea la colección "Torneos" en EmulationStation.',
+        'resumen' => 'Instala en Batocera las colecciones de torneos de Arcades Retroal: "- WEB TORNEOS -" abre la web de torneos en Firefox modo kiosco (la palanca hace de ratón, con leyenda de botones) y "- ULTIMOS RECORDS -" muestra en pantalla los récords de Torneito, Reto y Supertorneos junto a la clasificación general, con caché y refresco automático cada 10 minutos, y "- CARGAR JUEGOS -" añade a la colección los juegos nuevos publicados en la web de torneos, y "- GRABACIONES -" lista las grabaciones de partidas agrupadas por juego (miniaturas con fecha y duración) y permite reproducirlas con mpv o eliminarlas con confirmación. Crea la colección "Torneos" en EmulationStation.',
         'fichero' => 'torneos.rar',
     ],
     [

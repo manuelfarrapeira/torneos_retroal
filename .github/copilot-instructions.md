@@ -195,6 +195,11 @@ Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
   (si yt-dlp falla con YouTube: `/userdata/system/bin/yt-dlp -U`)
 - Cachés generadas en Batocera: `tutoriales.json`, `thumbs/`; log `/tmp/tut.log`.
 
+### "- CARGAR JUEGOS -" (`port/torneos/archivos/cargar-juegos/`)
+Añade a la colección Torneos los juegos nuevos de `https://torneos.retroal.com/api/juegos_parametros.php` (por su campo `rom`),
+muestra en pantalla (xterm visible, sin ocultar la consola) los juegos actuales, los añadidos y los no enlazables, y reinicia ES
+(parando ES antes de escribir `custom-Torneos.cfg`, porque ES lo reescribe al cerrarse). App en `/userdata/system/retroal-cargar-juegos/`.
+
 ### "- GRABACIONES -" (dentro de `port/torneos/archivos/grabaciones/`)
 Ya no es un port independiente: lo instala `port/torneos/instalar.sh` y forma parte de la colección "Torneos"
 (app → `/userdata/system/retroal-grabaciones/`, port e imágenes → `/userdata/roms/scripts/`).
@@ -210,7 +215,7 @@ Cachés en Batocera: `thumbs/` y `juegos.json`.
 
 **Leyendas de botones:** la leyenda inferior de las tres apps pygame se dibuja con iconos PNG de los botones (origen: `D:\imagenes-arcade`; a, b, x, start, updown, leftright, updownleftright) guardados en una carpeta `iconos/` junto al `.py` (`port/tutoriales/system/retroal-tutoriales/iconos`, `port/torneos/archivos/grabaciones/iconos`, `port/torneos/archivos/iconos`) y copiados por cada `instalar.sh`. Se usa el método `draw_hints([(icono, texto), ...], x, y, fuente)` de cada app; para otra leyenda, añadir el PNG a la carpeta `iconos/` del port. En "- WEB TORNEOS -" (Firefox kiosk, `?kiosk=1`) la leyenda la pinta la propia web: `frontend/src/components/common/KioskLegend.jsx` (iconos en `frontend/src/assets/botones/`); debe coincidir con `port/torneos/archivos/torneos.sh.keys` (ratón=joystick, B=clic, Y/X=scroll, L/R=página, START=F5, hotkey+START=salir). Durante la reproducción de vídeo (tutoriales y grabaciones) la leyenda es una imagen BGRA generada por `App.build_legend()` y superpuesta en mpv con `overlay-add` (id 2) junto a la barra de progreso; aparece con la actividad y en pausa.
 
-### `port/torneos/` — instalador de "- WEB TORNEOS -", "- ULTIMOS RECORDS -" y "- GRABACIONES -"
+### `port/torneos/` — instalador de "- WEB TORNEOS -", "- ULTIMOS RECORDS -", "- GRABACIONES -" y "- CARGAR JUEGOS -"
 Se instala en Batocera copiando la carpeta a `/userdata/instalador-torneos` y
 ejecutando `bash /userdata/instalador-torneos/instalar.sh` (idempotente; hace
 copias `.bak`). Ver `LEEME.txt`.

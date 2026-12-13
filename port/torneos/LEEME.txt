@@ -15,11 +15,17 @@ Qué instala
   por juego (logo y nombre del gamelist.xml, tira de miniaturas con fecha y duración) y las
   reproduce con mpv; X/Supr elimina el vídeo seleccionado tras confirmar. No necesita internet.
   Requiere ffmpeg/ffprobe y mpv (vienen con Batocera). Se instala en /userdata/system/retroal-grabaciones/.
+- Port "- CARGAR JUEGOS -" en Scripts: sirve para añadir a la colección Torneos los juegos nuevos que se
+  publiquen en https://torneos.retroal.com (necesita internet). Al abrirlo muestra la lista de juegos que
+  tiene ahora la colección, descarga la lista del servicio, añade los juegos nuevos que tengan su ROM en
+  esta Batocera (los muestra como lista) y avisa de los que tienen ROM en el servicio pero no aquí.
+  Si hay juegos nuevos reinicia EmulationStation para aplicarlos. Se instala en
+  /userdata/system/retroal-cargar-juegos/.
 - Mapeo de los mandos (palanca = ratón, b/a = clic, y/x = rueda, pageup/pagedown = página,
   START = recargar F5, HOTKEY+START = salir).
 - Perfil de Firefox "kiosk-torneos".
 - Imagen de fondo, carátula y datos del juego (desarrollador, año, región, descripción).
-- Colección "Torneos": la crea si no existe, añade los tres ports y la activa en EmulationStation.
+- Colección "Torneos": la crea si no existe, añade los cuatro ports y la activa en EmulationStation.
 - Juegos de la colección: descarga la lista de https://torneos.retroal.com/api/juegos_parametros.php
   (necesita internet) y enlaza cada juego por su campo "rom" (si la ROM no está en esa ruta, la
   busca por nombre de fichero en /userdata/roms/<sistema>/). Al final del log lista, con el
@@ -65,6 +71,8 @@ archivos\ultimos-records-*.jpeg     Imagen horizontal (fondo) y vertical (carát
 archivos\clasificacion-torneos.jpg  Imagen de fondo (hueco de los gameplays)
 archivos\grabaciones\               Port - GRABACIONES -: grabaciones.sh, grabaciones.py, mpv-input.conf, iconos\ y
                                     grabaciones-horizontal.jpeg (fondo) / grabaciones-vertical.jpeg (carátula)
+archivos\cargar-juegos\               Port - CARGAR JUEGOS -: cargar-juegos.sh, cargar-juegos.py y
+                                    cargar-juegos-horizontal.jpeg / cargar-juegos-vertical.jpeg
 archivos\caratula-torneos.jpg       Carátula (box)
 archivos\coleccion-Torneos\         Imágenes de la colección Torneos para el tema
                                     (se copian como Torneos, torneos, custom-Torneos y custom-torneos)
