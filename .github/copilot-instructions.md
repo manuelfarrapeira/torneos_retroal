@@ -167,7 +167,7 @@ arcade con Batocera (v43) y EmulationStation, en la red local (hostname
 Batocera (scripts `.sh` en `/userdata/roms/scripts/`, sistema *Scripts*; antes estaban en *Ports*, y los instaladores migran los antiguos) que
 muestran contenido de Arcades Retroal. Su código vive en este repositorio,
 en la carpeta `port/` de la raíz, con una subcarpeta por port
-(`port/tutoriales`, `port/torneos`, `port/grabaciones`; al crear uno nuevo, una
+(`port/tutoriales`, `port/torneos`; al crear uno nuevo, una
 subcarpeta más sin prefijo `port_`). No forman parte de la web (frontend/backend)
 ni se despliegan con `deploy.ps1`.
 
@@ -195,7 +195,9 @@ Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
   (si yt-dlp falla con YouTube: `/userdata/system/bin/yt-dlp -U`)
 - Cachés generadas en Batocera: `tutoriales.json`, `thumbs/`; log `/tmp/tut.log`.
 
-### `port/grabaciones/` — port "- GRABACIONES -"
+### "- GRABACIONES -" (dentro de `port/torneos/archivos/grabaciones/`)
+Ya no es un port independiente: lo instala `port/torneos/instalar.sh` y forma parte de la colección "Torneos"
+(app → `/userdata/system/retroal-grabaciones/`, port e imágenes → `/userdata/roms/scripts/`).
 Lista las grabaciones de partidas de `/userdata/screenshots` (vídeos
 `<rom>-AAMMDD-HHMMSS.mkv`) y las reproduce con mpv. Agrupa los vídeos por juego: cada juego es una fila con su logo (`<marquee>` del
 `gamelist.xml` de `/userdata/roms/*/`) y su nombre (`<name>`), y debajo una tira horizontal
@@ -204,11 +206,11 @@ navega por los vídeos de un juego y arriba/abajo cambia de juego. Con X (o Supr
 tras un aviso de confirmación (por defecto "Cancelar"). Sin internet.
 Cachés en Batocera: `thumbs/` y `juegos.json`.
 
-**Instalación (los tres ports):** cada carpeta lleva su `instalar.sh` (idempotente; copia la app, el port y sus imágenes, registra el juego en el `gamelist.xml` de Ports con copia `.bak` sin pisar lo existente, y recarga ES) y un `INSTALAR.txt`/`LEEME.txt`. En una Batocera nueva: copiar la carpeta a `/userdata/instalador-<nombre>` y ejecutar `bash /userdata/instalador-<nombre>/instalar.sh`. Si se añade o cambia un fichero de un port, hay que reflejarlo en su `instalar.sh`.
+**Instalación (tutoriales y torneos):** cada carpeta lleva su `instalar.sh` (idempotente; copia la app, el port y sus imágenes, registra el juego en el `gamelist.xml` de Ports con copia `.bak` sin pisar lo existente, y recarga ES) y un `INSTALAR.txt`/`LEEME.txt`. En una Batocera nueva: copiar la carpeta a `/userdata/instalador-<nombre>` y ejecutar `bash /userdata/instalador-<nombre>/instalar.sh`. Si se añade o cambia un fichero de un port, hay que reflejarlo en su `instalar.sh`.
 
-**Leyendas de botones:** la leyenda inferior de las tres apps pygame se dibuja con iconos PNG de los botones (origen: `D:\imagenes-arcade`; a, b, x, start, updown, leftright, updownleftright) guardados en una carpeta `iconos/` junto al `.py` (`port/tutoriales/system/retroal-tutoriales/iconos`, `port/grabaciones/system/retroal-grabaciones/iconos`, `port/torneos/archivos/iconos`) y copiados por cada `instalar.sh`. Se usa el método `draw_hints([(icono, texto), ...], x, y, fuente)` de cada app; para otra leyenda, añadir el PNG a la carpeta `iconos/` del port. En "- WEB TORNEOS -" (Firefox kiosk, `?kiosk=1`) la leyenda la pinta la propia web: `frontend/src/components/common/KioskLegend.jsx` (iconos en `frontend/src/assets/botones/`); debe coincidir con `port/torneos/archivos/torneos.sh.keys` (ratón=joystick, B=clic, Y/X=scroll, L/R=página, START=F5, hotkey+START=salir). Durante la reproducción de vídeo (tutoriales y grabaciones) la leyenda es una imagen BGRA generada por `App.build_legend()` y superpuesta en mpv con `overlay-add` (id 2) junto a la barra de progreso; aparece con la actividad y en pausa.
+**Leyendas de botones:** la leyenda inferior de las tres apps pygame se dibuja con iconos PNG de los botones (origen: `D:\imagenes-arcade`; a, b, x, start, updown, leftright, updownleftright) guardados en una carpeta `iconos/` junto al `.py` (`port/tutoriales/system/retroal-tutoriales/iconos`, `port/torneos/archivos/grabaciones/iconos`, `port/torneos/archivos/iconos`) y copiados por cada `instalar.sh`. Se usa el método `draw_hints([(icono, texto), ...], x, y, fuente)` de cada app; para otra leyenda, añadir el PNG a la carpeta `iconos/` del port. En "- WEB TORNEOS -" (Firefox kiosk, `?kiosk=1`) la leyenda la pinta la propia web: `frontend/src/components/common/KioskLegend.jsx` (iconos en `frontend/src/assets/botones/`); debe coincidir con `port/torneos/archivos/torneos.sh.keys` (ratón=joystick, B=clic, Y/X=scroll, L/R=página, START=F5, hotkey+START=salir). Durante la reproducción de vídeo (tutoriales y grabaciones) la leyenda es una imagen BGRA generada por `App.build_legend()` y superpuesta en mpv con `overlay-add` (id 2) junto a la barra de progreso; aparece con la actividad y en pausa.
 
-### `port/torneos/` — instalador de "- WEB TORNEOS -" y "- ULTIMOS RECORDS -"
+### `port/torneos/` — instalador de "- WEB TORNEOS -", "- ULTIMOS RECORDS -" y "- GRABACIONES -"
 Se instala en Batocera copiando la carpeta a `/userdata/instalador-torneos` y
 ejecutando `bash /userdata/instalador-torneos/instalar.sh` (idempotente; hace
 copias `.bak`). Ver `LEEME.txt`.

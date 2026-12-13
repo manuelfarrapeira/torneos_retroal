@@ -8,7 +8,7 @@ $ports = [
     [
         'id' => 'torneos',
         'titulo' => 'Torneos',
-        'resumen' => 'Instala en Batocera las colecciones de torneos de Arcades Retroal: "- WEB TORNEOS -" abre la web de torneos en Firefox modo kiosco (la palanca hace de ratón, con leyenda de botones) y "- ULTIMOS RECORDS -" muestra en pantalla los récords de Torneito, Reto y Supertorneos junto a la clasificación general, con caché y refresco automático cada 10 minutos. Crea la colección "Torneos" en EmulationStation.',
+        'resumen' => 'Instala en Batocera las colecciones de torneos de Arcades Retroal: "- WEB TORNEOS -" abre la web de torneos en Firefox modo kiosco (la palanca hace de ratón, con leyenda de botones) y "- ULTIMOS RECORDS -" muestra en pantalla los récords de Torneito, Reto y Supertorneos junto a la clasificación general, con caché y refresco automático cada 10 minutos, y "- GRABACIONES -" lista las grabaciones de partidas agrupadas por juego (miniaturas con fecha y duración) y permite reproducirlas con mpv o eliminarlas con confirmación. Crea la colección "Torneos" en EmulationStation.',
         'fichero' => 'torneos.rar',
     ],
     [
@@ -16,12 +16,6 @@ $ports = [
         'titulo' => 'Tutoriales',
         'resumen' => 'Port "- TUTORIALES -": muestra la lista de vídeos tutoriales de las arcades con sus miniaturas y los reproduce en streaming (720p máx., sin descargarlos y sin navegador), manejado con el mando. Incluye mpv, yt-dlp y deno, e instalador automático.',
         'fichero' => 'tutoriales.rar',
-    ],
-    [
-        'id' => 'grabaciones',
-        'titulo' => 'Grabaciones partidas',
-        'resumen' => 'Port "- GRABACIONES -": lista las grabaciones de partidas guardadas en Batocera agrupadas por juego (con su logo y nombre), con una tira de miniaturas con fecha y duración por juego. Permite reproducirlas con mpv y eliminar vídeos con confirmación. Funciona sin internet.',
-        'fichero' => 'grabaciones.rar',
     ],
 ];
 

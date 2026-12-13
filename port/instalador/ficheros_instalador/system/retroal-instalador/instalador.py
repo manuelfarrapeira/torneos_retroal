@@ -636,6 +636,34 @@ class App:
                          ("start", "Instalar"), ("a", "Salir")],
                         margin, self.h - int(70 * s), self.font(26))
 
+    @staticmethod
+    def wrap_line(f, texto, ancho):
+        """Parte una línea en trozos que caben en `ancho` píxeles (corta en espacios o, si no hay, en cualquier punto)."""
+        texto = texto.replace("\t", "    ")
+        if f.size(texto)[0] <= ancho:
+            return [texto]
+        sangria = "    "
+        partes, actual = [], ""
+        for palabra in texto.split(" "):
+            prueba = palabra if not actual else actual + " " + palabra
+            if f.size(prueba)[0] <= ancho:
+                actual = prueba
+                continue
+            if actual:
+                partes.append(actual)
+                actual = sangria + palabra
+            else:
+                actual = palabra
+            while f.size(actual)[0] > ancho:
+                n = len(actual)
+                while n > 1 and f.size(actual[:n])[0] > ancho:
+                    n -= 1
+                partes.append(actual[:n])
+                actual = sangria + actual[n:]
+        if actual:
+            partes.append(actual)
+        return partes
+
     def draw_install(self):
         pg, s, scr = self.pg, self.s, self.screen
         margin = int(120 * s)
@@ -646,14 +674,29 @@ class App:
             log = list(self.log)
         lh = f.get_linesize()
         maxl = max(1, (box.height - int(120 * s)) // lh)
+        # Las líneas largas se parten en varias (con sangría en las continuaciones) para verlas enteras
+        ancho = box.width - int(48 * s)
+        cache = self.__dict__.setdefault("_wrap_cache", {})
+        if cache.get("_w") != ancho:
+            cache.clear(); cache["_w"] = ancho
+        visual = []
+        for ln in log:
+            partes = cache.get(ln)
+            if partes is None:
+                partes = self.wrap_line(f, ln, ancho)
+                if len(cache) > 3000:
+                    cache.clear(); cache["_w"] = ancho
+                cache[ln] = partes
+            visual.extend((p, ln) for p in partes)
+        log = visual
         self.log_off = max(0, min(self.log_off, len(log) - maxl)) if not self.busy else 0
         end = len(log) - self.log_off
         y = box.y + int(20 * s)
-        for ln in log[max(0, end - maxl):end]:
+        for txt, ln in log[max(0, end - maxl):end]:
             col = ERR if ln.startswith(("ERROR", "!!", "✘")) else (
                 OK if ln.startswith(("✔", "Instalación completada")) else (
                     YELLOW if ln.startswith("===") else TEXT))
-            scr.blit(f.render(ln[:140], True, col), (box.x + int(24 * s), y))
+            scr.blit(f.render(txt, True, col), (box.x + int(24 * s), y))
             y += lh
         if self.progress is not None:
             bar = pg.Rect(box.x + int(24 * s), box.bottom - int(80 * s), box.width - int(48 * s), int(30 * s))

@@ -2,6 +2,7 @@
 # Instala los ports de Arcades Retroal y los añade a la colección Torneos:
 #  - "- WEB TORNEOS -" (web de torneos en modo kiosk con Firefox)
 #  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
+#  - "- GRABACIONES -" (partidas grabadas en /userdata/screenshots, reproducidas con mpv)
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-torneos/instalar.sh
 set -e
@@ -9,6 +10,8 @@ set -e
 ORIGEN="$(cd "$(dirname "$0")" && pwd)/archivos"
 NOMBRE="- WEB TORNEOS - "
 NOMBRE2="- ULTIMOS RECORDS - "
+NOMBRE3="- GRABACIONES - "
+GRAB_DIR=/userdata/system/retroal-grabaciones
 RECORDS_DIR=/userdata/system/retroal-records
 PORTS=/userdata/roms/scripts
 FF_ID=org.mozilla.firefox
@@ -17,10 +20,29 @@ PERFIL=kiosk-torneos
 ES_API=http://127.0.0.1:1234
 ES_CONFIG=/userdata/system/configs/emulationstation
 COLECCION=Torneos
+API_JUEGOS=https://torneos.retroal.com/api/juegos_parametros.php
+NO_ENLAZADOS=/tmp/retroal-torneos-no-enlazados.txt
 TEMAS=/userdata/themes
 
+# Registro de la instalación: todo lo que se muestra y cada fichero copiado (origen -> destino)
+LOG=/userdata/system/logs/instalador-torneos.log
+mkdir -p "$(dirname "$LOG")"
+{ echo; echo "##### Instalación $(date '+%Y-%m-%d %H:%M:%S') #####"; } >> "$LOG"
+exec > >(tee -a "$LOG") 2>&1
+
 paso() { echo; echo "==> $*"; }
-copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+log_copia() { echo "  [COPIA] $1 -> $2 [$3]"; }
+# cp y mkdir registran cada operación (los destinos con comodín se expanden antes de llegar aquí)
+cp() {
+  local destino="${!#}" origenes=("${@:1:$#-1}") o rc=0
+  for o in "${origenes[@]}"; do
+    if command cp "$o" "$destino"; then log_copia "$o" "$destino" OK; else log_copia "$o" "$destino" "FALLO"; rc=1; fi
+  done
+  return $rc
+}
+copiar_texto() {
+  if tr -d '\r' < "$1" > "$2"; then log_copia "$1" "$2" "OK (texto, LF)"; else log_copia "$1" "$2" "FALLO"; return 1; fi
+}
 # Los ports viven en roms/scripts. Si hubiera una instalación anterior en roms/ports, se quitan de
 # allí (ficheros y gamelist) y se actualizan las rutas en las colecciones personalizadas.
 PORTS_ANTIGUO=/userdata/roms/ports
@@ -89,6 +111,20 @@ copiar_texto "$ORIGEN/ultimos-records.sh" "$PORTS/${NOMBRE2}.sh"
 chmod 755 "$PORTS/${NOMBRE2}.sh"
 cp "$ORIGEN/ultimos-records-horizontal.jpeg" "$ORIGEN/ultimos-records-vertical.jpeg" "$PORTS/images/"
 
+paso "Instalando el port \"$NOMBRE3\" (grabaciones de partidas con mpv)"
+for cmd in ffmpeg ffprobe mpv; do
+  command -v "$cmd" >/dev/null 2>&1 && echo "$cmd OK" || echo "AVISO: no se encuentra '$cmd' (viene con Batocera)"
+done
+mkdir -p "$GRAB_DIR/iconos"
+copiar_texto "$ORIGEN/grabaciones/grabaciones.py" "$GRAB_DIR/grabaciones.py"
+chmod 755 "$GRAB_DIR/grabaciones.py"
+copiar_texto "$ORIGEN/grabaciones/mpv-input.conf" "$GRAB_DIR/mpv-input.conf"
+cp "$ORIGEN/grabaciones/iconos/"*.png "$GRAB_DIR/iconos/"
+copiar_texto "$ORIGEN/grabaciones/grabaciones.sh" "$PORTS/${NOMBRE3}.sh"
+chmod 755 "$PORTS/${NOMBRE3}.sh"
+cp "$ORIGEN/grabaciones/grabaciones-horizontal.jpeg" "$PORTS/images/grabaciones.jpeg"
+cp "$ORIGEN/grabaciones/grabaciones-vertical.jpeg" "$PORTS/images/grabaciones-vertical.jpeg"
+
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
 copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
@@ -111,17 +147,19 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Si EmulationStation está abierto, recargar primero para que guarde sus cambios pendientes
 # y no sobrescriba después lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE2"
+migrar_de_ports "$NOMBRE" "$NOMBRE2" "$NOMBRE3"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre1, nombre2 = sys.argv[1:4]
+ruta, nombre1, nombre2, nombre3 = sys.argv[1:5]
 juegos = [
     (nombre1, "Web oficial de los torneos de Arcades Retroal: consulta las clasificaciones, récords, retos y torneos de los jugadores.",
      "./images/clasificacion-torneos.jpg", "./images/caratula-torneos.jpg"),
     (nombre2, "Últimos récords de Arcades Retroal: Torneito, Reto y Supertorneos, con la tabla de cada juego.",
      "./images/ultimos-records-horizontal.jpeg", "./images/ultimos-records-vertical.jpeg"),
+    (nombre3, "Grabaciones de partidas de Arcades Retroal: lista los vídeos con el nombre del juego, una imagen y la fecha, y permite reproducirlos o eliminarlos.",
+     "./images/grabaciones.jpeg", "./images/grabaciones-vertical.jpeg"),
 ]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
@@ -168,7 +206,7 @@ if [ -z "$CFG" ]; then
   echo "Colección creada"
 fi
 COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
-for JUEGO in "$NOMBRE" "$NOMBRE2"; do
+for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3"; do
   ENLACE="./roms/scripts/${JUEGO}.sh"
   if grep -qxF "$ENLACE" "$CFG"; then
     echo "'$JUEGO' ya estaba en la colección"
@@ -180,26 +218,70 @@ for JUEGO in "$NOMBRE" "$NOMBRE2"; do
 done
 
 # Juegos arcade de la colección: solo se añaden los que existen en esta Batocera.
-LISTA="$ORIGEN/juegos-torneos.txt"
-if [ ! -f "$LISTA" ]; then
-  echo "AVISO: no se encuentra $LISTA; no se añaden los juegos arcade (copia la carpeta 'archivos' completa)."
+: > "$NO_ENLAZADOS"
+JSON_JUEGOS=$(mktemp)
+echo "Descargando la lista de juegos de $API_JUEGOS"
+if ! curl -fsS -m 60 -o "$JSON_JUEGOS" "$API_JUEGOS"; then
+  rm -f "$JSON_JUEGOS"
+  echo "AVISO: no se pudo descargar la lista de juegos; no se añaden los juegos arcade a la colección."
+  echo "  (sin internet o servicio caído: vuelve a ejecutar el instalador)"
 else
-  ANADIDOS=0; OMITIDOS=0; YAESTABAN=0
-  while IFS= read -r ENLACE || [ -n "$ENLACE" ]; do
-    ENLACE=$(printf '%s' "$ENLACE" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    [ -z "$ENLACE" ] && continue
-    if [ ! -f "/userdata/${ENLACE#./}" ]; then
-      # Si la ROM está en otra carpeta de sistema, se busca por nombre
-      ALT=$(find /userdata/roms -maxdepth 2 -type f -iname "$(basename "$ENLACE")" 2>/dev/null | head -n1 || true)
-      if [ -z "$ALT" ]; then echo "  No encontrada: $ENLACE"; OMITIDOS=$((OMITIDOS+1)); continue; fi
-      ENLACE="./${ALT#/userdata/}"
-    fi
-    if grep -qxF "$ENLACE" "$CFG"; then YAESTABAN=$((YAESTABAN+1)); continue; fi
-    [ -s "$CFG" ] && [ -n "$(tail -c1 "$CFG")" ] && echo >> "$CFG"
-    echo "$ENLACE" >> "$CFG"
-    ANADIDOS=$((ANADIDOS+1))
-  done < "$LISTA"
-  echo "Juegos añadidos a la colección: $ANADIDOS (ya estaban: $YAESTABAN, sin la ROM: $OMITIDOS)"
+  python3 - "$JSON_JUEGOS" "$CFG" "$NO_ENLAZADOS" <<'PYEOF'
+import json, os, sys
+ruta_json, cfg, ruta_no = sys.argv[1:4]
+with open(ruta_json, encoding="utf-8") as f:
+    juegos = json.load(f)
+if isinstance(juegos, dict):
+    juegos = juegos.get("juegos") or juegos.get("data") or []
+
+# Índice de ROMs por nombre de fichero (en minúsculas) hasta 2 niveles: /userdata/roms/<sistema>/<fichero>
+indice = {}
+raiz = "/userdata/roms"
+for sistema in sorted(os.listdir(raiz)) if os.path.isdir(raiz) else []:
+    d = os.path.join(raiz, sistema)
+    if os.path.isdir(d):
+        for fich in os.listdir(d):
+            if os.path.isfile(os.path.join(d, fich)):
+                indice.setdefault(fich.lower(), []).append("./roms/%s/%s" % (sistema, fich))
+
+existentes = []
+if os.path.exists(cfg):
+    with open(cfg, encoding="utf-8", errors="replace") as f:
+        existentes = [l.strip() for l in f.read().replace("\r", "").split("\n") if l.strip()]
+nuevas, anadidos, ya, sin_rom, no_enlazados = [], 0, 0, 0, []
+for j in juegos:
+    rom = (j.get("rom") or "").strip()
+    nombre = (j.get("nombre") or "?").strip()
+    if not rom:
+        sin_rom += 1          # juego sin ROM en el servicio: no hay nada que enlazar
+        continue
+    enlace = rom if rom.startswith("./") else "./" + rom.lstrip("/")
+    if not os.path.isfile("/userdata/" + enlace[2:]):
+        # Si la ROM está en otra carpeta de sistema, se busca por nombre de fichero
+        alt = indice.get(os.path.basename(enlace).lower())
+        if not alt:
+            print("  No encontrada: %s (%s)" % (enlace, nombre))
+            no_enlazados.append((nombre, rom))
+            continue
+        enlace = alt[0]
+        print("  %s: %s -> %s" % (nombre, rom, enlace))
+    if enlace in existentes or enlace in nuevas:
+        ya += 1
+        continue
+    nuevas.append(enlace)
+    anadidos += 1
+if nuevas:
+    with open(cfg, "a", encoding="utf-8", newline="") as f:
+        if existentes and os.path.getsize(cfg) and not open(cfg, "rb").read().endswith(b"\n"):
+            f.write("\n")
+        f.write("".join(e + "\n" for e in nuevas))
+with open(ruta_no, "w", encoding="utf-8") as f:
+    for nombre, rom in no_enlazados:
+        f.write("%s\t%s\n" % (nombre, rom))
+print("Juegos del servicio: %d (con ROM: %d, sin ROM en el servicio: %d)" % (len(juegos), len(juegos) - sin_rom, sin_rom))
+print("Juegos añadidos a la colección: %d (ya estaban: %d, ROM no encontrada en esta Batocera: %d)" % (anadidos, ya, len(no_enlazados)))
+PYEOF
+  rm -f "$JSON_JUEGOS"
 fi
 
 CAMBIO_AJUSTES=$(activar_coleccion)
@@ -238,6 +320,9 @@ paso_imagenes_tema() {
 TEMA=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' "$ES_CONFIG/es_settings.cfg" 2>/dev/null | head -n1)
 TEMA_DIR="$TEMAS/$TEMA"
 paso "Imágenes de la colección en el tema activo (${TEMA:-predeterminado})"
+echo "  Tema activo: '${TEMA:-<ninguno en es_settings.cfg>}' -> carpeta esperada: $TEMA_DIR (existe: $([ -d "$TEMA_DIR" ] && echo sí || echo no))"
+echo "  $TEMA_DIR/art/logos existe: $([ -d "$TEMA_DIR/art/logos" ] && echo sí || echo no); $TEMA_DIR/system/infos existe: $([ -d "$TEMA_DIR/system/infos" ] && echo sí || echo no)"
+echo "  Temas en $TEMAS: $(ls "$TEMAS" 2>/dev/null | tr '\n' ' ')"
 # Las imágenes siguen la estructura de 00-RETROAL-THEME (art/logos, system/infos...);
 # solo se copian si el tema activo está en /userdata/themes y usa esa misma estructura.
 if [ -z "$TEMA" ] || [ ! -d "$TEMA_DIR" ]; then
@@ -283,10 +368,11 @@ if [ $ES_ACTIVO = 1 ]; then
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
+echo "Registro de la instalación (ficheros copiados y destinos): $LOG"
 if [ -z "$FALLOS" ]; then
-  paso "Instalación completada. Busca '${NOMBRE}' y '${NOMBRE2}' en Scripts y en la colección '$COLECCION_REAL'."
+  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}' y '${NOMBRE3}' en Scripts y en la colección '$COLECCION_REAL'."
 else
-  paso "Instalación completada con avisos. Busca '${NOMBRE}' y '${NOMBRE2}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
+  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}' y '${NOMBRE3}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
 fi
 
 if [ $ES_ACTIVO = 1 ]; then
@@ -330,3 +416,11 @@ if [ "$FF_FALLO" = 1 ]; then
   echo "!! Instálalo por tu cuenta (flatpak install --system flathub org.mozilla.firefox)"
   echo "!! para que funcione '- WEB TORNEOS -'. El resto se ha instalado correctamente."
 fi
+
+# Resumen final (lo último que se ve): juegos del servicio con ROM que no se pudieron enlazar
+if [ -s "$NO_ENLAZADOS" ]; then
+  echo
+  echo "!! JUEGOS CON ROM QUE NO SE HAN PODIDO ENLAZAR A LA COLECCIÓN ($(wc -l < "$NO_ENLAZADOS")):"
+  while IFS=$'\t' read -r N R; do echo "!!   - $N  ($R)"; done < "$NO_ENLAZADOS"
+fi
+rm -f "$NO_ENLAZADOS"

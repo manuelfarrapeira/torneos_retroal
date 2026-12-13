@@ -11,11 +11,21 @@ Qué instala
   la clasificación general (https://torneos.retroal.com/api/clasificacion_torneito.php). Se maneja con ← → (sección),
   ↑ ↓ (desplazar), START (actualizar) y B (salir). Guarda una copia en caché por si no hay red.
   El programa se instala en /userdata/system/retroal-records/ y usa su propia carátula y fondo.
+- Port "- GRABACIONES -" en Scripts: lista las partidas grabadas en /userdata/screenshots agrupadas
+  por juego (logo y nombre del gamelist.xml, tira de miniaturas con fecha y duración) y las
+  reproduce con mpv; X/Supr elimina el vídeo seleccionado tras confirmar. No necesita internet.
+  Requiere ffmpeg/ffprobe y mpv (vienen con Batocera). Se instala en /userdata/system/retroal-grabaciones/.
 - Mapeo de los mandos (palanca = ratón, b/a = clic, y/x = rueda, pageup/pagedown = página,
   START = recargar F5, HOTKEY+START = salir).
 - Perfil de Firefox "kiosk-torneos".
 - Imagen de fondo, carátula y datos del juego (desarrollador, año, región, descripción).
-- Colección "Torneos": la crea si no existe, añade los dos ports y la activa en EmulationStation.
+- Colección "Torneos": la crea si no existe, añade los tres ports y la activa en EmulationStation.
+- Juegos de la colección: descarga la lista de https://torneos.retroal.com/api/juegos_parametros.php
+  (necesita internet) y enlaza cada juego por su campo "rom" (si la ROM no está en esa ruta, la
+  busca por nombre de fichero en /userdata/roms/<sistema>/). Al final del log lista, con el
+  nombre del juego, los que tienen ROM en el servicio pero no se han podido enlazar.
+- Registro: todo lo que se copia (origen -> destino) se ve por pantalla y se guarda en
+  /userdata/system/logs/instalador-torneos.log.
 - Imágenes de la colección (logo, wheel, consola, figurín, mandos, fondos e info) en el
   tema activo de EmulationStation, si está en /userdata/themes y tiene la misma estructura
   que 00-RETROAL-THEME (carpetas art/logos y system/infos). Con otros temas, como el
@@ -53,6 +63,8 @@ archivos\ultimos-records.sh         Script del port - ULTIMOS RECORDS -
 archivos\ultimos-records.py         Programa (pygame) que muestra los récords
 archivos\ultimos-records-*.jpeg     Imagen horizontal (fondo) y vertical (carátula) de ULTIMOS RECORDS
 archivos\clasificacion-torneos.jpg  Imagen de fondo (hueco de los gameplays)
+archivos\grabaciones\               Port - GRABACIONES -: grabaciones.sh, grabaciones.py, mpv-input.conf, iconos\ y
+                                    grabaciones-horizontal.jpeg (fondo) / grabaciones-vertical.jpeg (carátula)
 archivos\caratula-torneos.jpg       Carátula (box)
 archivos\coleccion-Torneos\         Imágenes de la colección Torneos para el tema
                                     (se copian como Torneos, torneos, custom-Torneos y custom-torneos)
