@@ -385,7 +385,7 @@ if [ $ES_ACTIVO = 1 ]; then
     *)
       # ES reescribe es_settings.cfg al cerrarse y pisaría el cambio. Cada instalador deja un script
       # por colección en RELEVO_DIR; luego se para ES, se aplican todos y se arranca de nuevo. Si este
-      # instalador corre dentro de ES (port INSTALADOR RETROAL), parar ES lo mata a él también, así
+      # instalador corre dentro de ES (port Retroal ToolBox), parar ES lo mata a él también, así
       # que con terminal el relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.
       RELEVO_DIR=/tmp/retroal-relevo.d
       mkdir -p "$RELEVO_DIR"

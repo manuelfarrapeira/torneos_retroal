@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala el port "- INSTALADOR RETROAL -" de Arcades Retroal en Batocera: descarga e instala
+# Instala el port "- Retroal ToolBox -" de Arcades Retroal en Batocera: descarga e instala
 # los demás ports publicados en https://torneos.retroal.com/api/info_ports.php
 # Uso: copiar este script y la carpeta "ficheros_instalador" a /userdata/roms/scripts (\\BATOCERA\share\roms\scripts)
 # y ejecutarlo desde el menú de Batocera (Scripts). También: bash /userdata/roms/scripts/instalador_retroal.sh
@@ -7,8 +7,9 @@ set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)/ficheros_instalador"
 [ -d "$ORIGEN" ] || { echo "ERROR: falta la carpeta ficheros_instalador junto a este script"; exit 1; }
-NOMBRE="- INSTALADOR RETROAL - "
-NOMBRE_ANTIGUO="- INSTALAR PORTS - "
+NOMBRE="- Retroal ToolBox - "
+NOMBRE_ANTIGUO="- INSTALADOR RETROAL - "
+NOMBRE_ANTIGUO2="- INSTALAR PORTS - "
 APP_DIR=/userdata/system/retroal-instalador
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
@@ -59,7 +60,7 @@ cp "$ORIGEN/system/retroal-instalador/iconos/"*.png "$APP_DIR/iconos/"
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
 paso "Instalando el port \"$NOMBRE\" en Scripts"
 mkdir -p "$PORTS/images"
-rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh"
+rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh" "$PORTS/${NOMBRE_ANTIGUO2}.sh"
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
@@ -69,12 +70,12 @@ ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO"
+migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre, antiguo = sys.argv[1:4]
+ruta, nombre = sys.argv[1:3]; antiguos = ["./" + n + ".sh" for n in sys.argv[3:]]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
@@ -93,7 +94,7 @@ datos = [
 path = "./" + nombre + ".sh"
 # Migración del nombre anterior del port
 for g in raiz.findall("game"):
-    if g.findtext("path") == "./" + antiguo + ".sh":
+    if g.findtext("path") in antiguos:
         raiz.remove(g)
 juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
 if juego is None:

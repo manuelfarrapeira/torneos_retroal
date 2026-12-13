@@ -525,7 +525,7 @@ class App:
     def draw(self):
         scr, s = self.screen, self.s
         self.draw_background()
-        self.glow_text("★ INSTALADOR RETROAL ★", 50, YELLOW, MAGENTA, 0, int(16 * s), center=True)
+        self.glow_text("★ RETROAL TOOLBOX ★", 50, YELLOW, MAGENTA, 0, int(16 * s), center=True)
         vt = self.font(26, True).render(
             "BATOCERA %s" % self.bat_ver if self.bat_ver is not None else "BATOCERA ?", True, ACCENT)
         scr.blit(vt, (self.w - vt.get_width() - int(40 * s), int(30 * s)))
