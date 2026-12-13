@@ -1,4 +1,6 @@
 #!/bin/bash
+# Oculta la consola (xterm) que abre Batocera: texto negro sobre negro y sin cursor
+printf '\033]10;#000000\007\033]11;#000000\007\033[?25l' 2>/dev/null
 # Velocidad del puntero movido con la palanca (1.0 = normal, menor = más lento)
 VELOCIDAD=0.7
 
