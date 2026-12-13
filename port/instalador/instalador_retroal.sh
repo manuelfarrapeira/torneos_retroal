@@ -82,7 +82,7 @@ else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
 datos = [
     ("name", nombre),
-    ("desc", "Instalador de ports de Arcades Retroal: consulta la lista de ports disponibles en internet, descarga el que elijas y lo instala."),
+    ("desc", "Instalador de utilidades de Arcades Retroal: consulta la lista de utilidades disponibles en internet, descarga el que elijas y lo instala."),
     ("image", "./images/instalador.jpeg"),
     ("thumbnail", "./images/instalador-vertical.jpeg"),
     ("boxart", "./images/instalador-vertical.jpeg"),

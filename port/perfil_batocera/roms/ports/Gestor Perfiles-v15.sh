@@ -1,4 +1,6 @@
 #!/bin/bash
+# Oculta la consola (xterm) que abre Batocera: texto negro sobre negro y sin cursor
+printf '\033]10;#000000\007\033]11;#000000\007\033[?25l' 2>/dev/null
 # Gestor de perfiles de Batocera (cambiar de usuario, partidas y favoritos por perfil)
 export DISPLAY="${DISPLAY:-:0}"
 python3 /userdata/system/gestor-perfiles/gestor_perfiles-v15.py
