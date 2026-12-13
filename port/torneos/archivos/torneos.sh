@@ -8,6 +8,12 @@ punteros_evmapy() {
   xinput list 2>/dev/null | grep -E 'evmapy.*slave +pointer' | grep -o 'id=[0-9]*' | cut -d= -f2
 }
 
+# El sistema Scripts no pasa por emulatorlauncher: hay que arrancar evmapy a mano
+ROM="/userdata/roms/scripts/- WEB TORNEOS - .sh"
+python3 /userdata/system/retroal-records/evmapy-torneos.py "$ROM" >/tmp/evmapy-torneos.log 2>&1 &
+EVMAPY_PID=$!
+sleep 3
+
 (
   for i in $(seq 1 15); do
     for id in $(punteros_evmapy); do
@@ -26,3 +32,4 @@ for id in $(punteros_evmapy); do
   xinput set-prop "$id" "libinput Accel Profile Enabled" 1 0 0 2>/dev/null
   xinput set-prop "$id" "Coordinate Transformation Matrix" 1 0 0 0 1 0 0 0 1 2>/dev/null
 done
+kill $EVMAPY_PID 2>/dev/null

@@ -22,15 +22,18 @@ MPV_SOCK = os.path.join(BASE_DIR, "mpv.sock")
 YTDLP = os.path.join(BIN_DIR, "yt-dlp")
 FORMAT = "bv*[height<=720]+ba/b[height<=720]/b"
 
-BG = (10, 10, 28)
-PANEL = (22, 22, 52)
-PANEL_BORDER = (50, 50, 100)
-ACCENT = (0, 220, 255)
-TEXT = (235, 235, 245)
-MUTED = (150, 150, 185)
+# Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
+BG = (6, 2, 20)
+PANEL = (20, 8, 48)
+PANEL_BORDER = (110, 50, 190)
+ACCENT = (0, 240, 255)
+MAGENTA = (255, 40, 200)
+YELLOW = (255, 230, 0)
+TEXT = (240, 240, 255)
+MUTED = (160, 150, 210)
 
-FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/segoeui.ttf"]
-FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/segoeuib.ttf"]
+FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono.ttf", "C:/Windows/Fonts/consola.ttf"]
+FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf", "C:/Windows/Fonts/consolab.ttf"]
 
 MPV_INPUT = """\
 ESC quit
@@ -345,6 +348,54 @@ class App:
                 cache[key] = None
         return cache[key]
 
+    def neon_rect(self, r, fill, color, width=2):
+        """Marco de recreativa: esquinas rectas, borde de neón y un segundo borde tenue por dentro."""
+        pg, s = self.pg, self.s
+        pg.draw.rect(self.screen, fill, r)
+        pg.draw.rect(self.screen, color, r, width=max(2, int(width * s)))
+        inner = r.inflate(-int(12 * s), -int(12 * s))
+        if inner.width > 0 and inner.height > 0:
+            pg.draw.rect(self.screen, tuple(c // 3 for c in color), inner, width=1)
+
+    def draw_background(self):
+        """Rejilla en perspectiva estilo synthwave con degradado de horizonte y líneas de CRT."""
+        pg, s = self.pg, self.s
+        if "_bg" not in self.__dict__:
+            bg = pg.Surface((self.w, self.h))
+            bg.fill(BG)
+            hor = int(self.h * 0.62)
+            for y in range(hor, self.h):
+                k = (y - hor) / max(1, self.h - hor)
+                pg.draw.line(bg, (int(6 + 40 * (1 - k)), 2, int(20 + 50 * (1 - k))), (0, y), (self.w, y))
+            cx = self.w // 2
+            for i in range(-16, 17):
+                pg.draw.line(bg, (90, 20, 130), (cx + i * int(40 * s), hor), (cx + i * int(300 * s), self.h))
+            y, step = hor, 6 * s
+            while y < self.h:
+                pg.draw.line(bg, (90, 20, 130), (0, int(y)), (self.w, int(y)))
+                y += step
+                step *= 1.35
+            for y in range(0, self.h, 4):
+                pg.draw.line(bg, (0, 0, 0), (0, y), (self.w, y))
+            self._bg = bg
+        self.screen.blit(self._bg, (0, 0))
+
+    def draw_scanlines(self):
+        if "_scan" not in self.__dict__:
+            sc = self.pg.Surface((self.w, self.h), self.pg.SRCALPHA)
+            for y in range(0, self.h, 3):
+                self.pg.draw.line(sc, (0, 0, 0, 55), (0, y), (self.w, y))
+            self._scan = sc
+        self.screen.blit(self._scan, (0, 0))
+
+    def glow_text(self, text, size, color, shadow, x, y):
+        f = self.font(size, True)
+        d = max(2, int(size * 0.07 * self.s))
+        sh = f.render(text, True, shadow)
+        self.screen.blit(sh, (x + d, y + d))
+        self.screen.blit(sh, (x + d * 2, y + d * 2))
+        self.screen.blit(f.render(text, True, color), (x, y))
+
     def draw_hints(self, items, x, y, font):
         """Leyenda inferior: cada elemento es (icono, texto); el icono es el PNG de la carpeta iconos."""
         size = int(38 * self.s)
@@ -632,11 +683,10 @@ class App:
 
     def draw(self):
         pg, s = self.pg, self.s
-        self.screen.fill(BG)
+        self.draw_background()
         self.update_scroll_limits()
         m, gap, top, bottom, cols, cw, th, title_h = self.geometry()
-        title = self.font(46, True).render("ARCADES RETROAL · TUTORIALES", True, TEXT)
-        self.screen.blit(title, (m, int(30 * s)))
+        self.glow_text("★ ARCADES RETROAL · TUTORIALES ★", 44, YELLOW, MAGENTA, m, int(26 * s))
         self.screen.set_clip(pg.Rect(0, top - int(6 * s), self.w, self.h - top - bottom + int(6 * s)))
         f_title = self.font(26, True)
         for i, it in enumerate(self.items):
@@ -644,9 +694,7 @@ class App:
             if r.bottom < top or r.top > self.h - bottom:
                 continue
             selected = i == self.sel
-            pg.draw.rect(self.screen, PANEL, r, border_radius=int(12 * s))
-            pg.draw.rect(self.screen, ACCENT if selected else PANEL_BORDER, r,
-                         width=int((5 if selected else 2) * s), border_radius=int(12 * s))
+            self.neon_rect(r, PANEL, ACCENT if selected else PANEL_BORDER, 5 if selected else 2)
             pad = int(6 * s)
             img = self.get_thumb(it["enlace"], cw - 2 * pad, th - pad)
             tr = pg.Rect(r.x + pad, r.y + pad, cw - 2 * pad, th - pad)
@@ -662,7 +710,7 @@ class App:
                             [(cx - rad // 3, cy - rad // 2), (cx - rad // 3, cy + rad // 2), (cx + rad // 2, cy)])
             ty = r.y + th + int(8 * s)
             for line in self.wrap(f_title, it.get("titulo", ""), cw - 2 * int(14 * s)):
-                self.screen.blit(f_title.render(line, True, ACCENT if selected else TEXT), (r.x + int(14 * s), ty))
+                self.screen.blit(f_title.render(line, True, YELLOW if selected else TEXT), (r.x + int(14 * s), ty))
                 ty += f_title.get_linesize()
         self.screen.set_clip(None)
         if not self.items:
@@ -677,6 +725,7 @@ class App:
                          ("a", "Salir"), ("start", "Actualizar")], m, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - m - st.get_width(), self.h - int(40 * s)))
+        self.draw_scanlines()
         if self.busy or time.time() < self.error_until:
             self.draw_overlay()
 

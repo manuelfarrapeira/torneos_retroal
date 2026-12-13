@@ -34,18 +34,21 @@ LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el 
 # Los instalar.sh dejan aquí un script por colección a activar; se aplican al salir reiniciando ES
 RELEVO_DIR = "/tmp/retroal-relevo.d"
 
-BG = (10, 10, 28)
-PANEL = (22, 22, 52)
-PANEL_BORDER = (50, 50, 100)
-ACCENT = (0, 220, 255)
-TEXT = (235, 235, 245)
-MUTED = (150, 150, 185)
-OK = (80, 230, 120)
-ERR = (255, 90, 90)
-WARN = (255, 190, 60)
+# Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
+BG = (6, 2, 20)
+PANEL = (20, 8, 48)
+PANEL_BORDER = (110, 50, 190)
+ACCENT = (0, 240, 255)
+MAGENTA = (255, 40, 200)
+YELLOW = (255, 230, 0)
+TEXT = (240, 240, 255)
+MUTED = (160, 150, 210)
+OK = (60, 255, 130)
+ERR = (255, 70, 90)
+WARN = (255, 190, 30)
 
-FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/segoeui.ttf"]
-FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/segoeuib.ttf"]
+FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono.ttf", "C:/Windows/Fonts/consola.ttf"]
+FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf", "C:/Windows/Fonts/consolab.ttf"]
 
 
 class InstallError(Exception):
@@ -288,6 +291,60 @@ class App:
             self.screen.blit(txt, (x, y))
             x += txt.get_width() + int(34 * self.s)
 
+    def neon_rect(self, r, fill, color, width=2):
+        """Marco de recreativa: esquinas rectas, borde de neón y un segundo borde tenue por dentro."""
+        pg, s, scr = self.pg, self.s, self.screen
+        pg.draw.rect(scr, fill, r)
+        pg.draw.rect(scr, color, r, width=max(2, int(width * s)))
+        inner = r.inflate(-int(12 * s), -int(12 * s))
+        if inner.width > 0 and inner.height > 0:
+            dim = tuple(c // 3 for c in color)
+            pg.draw.rect(scr, dim, inner, width=1)
+
+    def draw_background(self):
+        """Rejilla en perspectiva estilo synthwave con degradado de horizonte."""
+        pg, s, scr = self.pg, self.s, self.screen
+        scr.fill(BG)
+        if "_bg" not in self.__dict__:
+            bg = pg.Surface((self.w, self.h))
+            bg.fill(BG)
+            hor = int(self.h * 0.62)
+            for y in range(hor, self.h):
+                k = (y - hor) / max(1, self.h - hor)
+                pg.draw.line(bg, (int(6 + 40 * (1 - k)), 2, int(20 + 50 * (1 - k))), (0, y), (self.w, y))
+            cx = self.w // 2
+            for i in range(-16, 17):
+                pg.draw.line(bg, (90, 20, 130), (cx + i * int(40 * s), hor), (cx + i * int(300 * s), self.h))
+            y, step = hor, 6 * s
+            while y < self.h:
+                pg.draw.line(bg, (90, 20, 130), (0, int(y)), (self.w, int(y)))
+                y += step
+                step *= 1.35
+            # Scanlines CRT
+            for y in range(0, self.h, 4):
+                pg.draw.line(bg, (0, 0, 0), (0, y), (self.w, y))
+            bg.set_alpha(None)
+            self._bg = bg
+        scr.blit(self._bg, (0, 0))
+
+    def draw_scanlines(self):
+        if "_scan" not in self.__dict__:
+            sc = self.pg.Surface((self.w, self.h), self.pg.SRCALPHA)
+            for y in range(0, self.h, 3):
+                self.pg.draw.line(sc, (0, 0, 0, 55), (0, y), (self.w, y))
+            self._scan = sc
+        self.screen.blit(self._scan, (0, 0))
+
+    def glow_text(self, text, size, color, shadow, x, y, center=False):
+        f = self.font(size, True)
+        d = max(2, int(size * 0.07 * self.s))
+        img = f.render(text, True, color)
+        if center:
+            x = (self.w - img.get_width()) // 2
+        self.screen.blit(f.render(text, True, shadow), (x + d, y + d))
+        self.screen.blit(f.render(text, True, shadow), (x + d * 2, y + d * 2))
+        self.screen.blit(img, (x, y))
+
     def wrap(self, font, text, width):
         lines, cur = [], ""
         for word in text.split():
@@ -467,17 +524,20 @@ class App:
 
     def draw(self):
         scr, s = self.screen, self.s
-        scr.fill(BG)
-        title = self.font(46, True).render("INSTALADOR RETROAL", True, ACCENT)
-        scr.blit(title, ((self.w - title.get_width()) // 2, int(20 * s)))
-        vt = self.font(28, True).render(
-            "Batocera %s" % self.bat_ver if self.bat_ver is not None else "Batocera ?", True, MUTED)
+        self.draw_background()
+        self.glow_text("★ INSTALADOR RETROAL ★", 50, YELLOW, MAGENTA, 0, int(16 * s), center=True)
+        vt = self.font(26, True).render(
+            "BATOCERA %s" % self.bat_ver if self.bat_ver is not None else "BATOCERA ?", True, ACCENT)
         scr.blit(vt, (self.w - vt.get_width() - int(40 * s), int(30 * s)))
         if self.mode == "install":
             self.draw_install()
         else:
             self.draw_tabs()
             self.draw_list()
+        if int(time.time() * 2) % 2 == 0:
+            ic = self.font(24, True).render("INSERT COIN", True, MAGENTA)
+            scr.blit(ic, ((self.w - ic.get_width()) // 2, self.h - int(50 * s)))
+        self.draw_scanlines()
 
     def draw_tabs(self):
         pg, s, scr = self.pg, self.s, self.screen
@@ -489,9 +549,8 @@ class App:
         for i, t in enumerate(TABS):
             r = pg.Rect(margin + i * (tw + gap), int(95 * s), tw, int(54 * s))
             act = i == self.tab
-            pg.draw.rect(scr, ACCENT if act else PANEL, r, border_radius=int(10 * s))
-            pg.draw.rect(scr, ACCENT if act else PANEL_BORDER, r, width=max(2, int(2 * s)), border_radius=int(10 * s))
-            txt = f.render(t[1], True, BG if act else MUTED)
+            self.neon_rect(r, MAGENTA if act else PANEL, YELLOW if act else PANEL_BORDER)
+            txt = f.render(("► " if act else "") + t[1], True, TEXT if act else MUTED)
             scr.blit(txt, (r.centerx - txt.get_width() // 2, r.centery - txt.get_height() // 2))
             self.tab_rects.append((r, i))
 
@@ -527,16 +586,14 @@ class App:
             r = pg.Rect(margin, top + cy - int(self.scroll), width, ch)
             sel = i == self.sel
             incomp = not compatible(ports[i], self.bat_ver)
-            pg.draw.rect(scr, (60, 18, 28) if incomp else PANEL, r, border_radius=int(14 * s))
-            pg.draw.rect(scr, ERR if incomp else (ACCENT if sel else PANEL_BORDER), r,
-                         width=max(2, int((5 if sel else 2) * s)), border_radius=int(14 * s))
+            self.neon_rect(r, (60, 10, 28) if incomp else PANEL, ERR if incomp else (ACCENT if sel else PANEL_BORDER),
+                           5 if sel else 2)
             x, yy = r.x + int(30 * s), r.y + int(20 * s)
             box = int(40 * s)
             cb = pg.Rect(x, yy + (tf.get_linesize() - box) // 2, box, box)
             marcado = i in self.checked[self.tab]
-            pg.draw.rect(scr, BG, cb, border_radius=int(6 * s))
-            pg.draw.rect(scr, ERR if incomp else (OK if marcado else PANEL_BORDER), cb, width=max(2, int(3 * s)),
-                         border_radius=int(6 * s))
+            pg.draw.rect(scr, BG, cb)
+            pg.draw.rect(scr, ERR if incomp else (OK if marcado else PANEL_BORDER), cb, width=max(2, int(3 * s)))
             if incomp:
                 pg.draw.line(scr, ERR, (cb.x + box * 0.25, cb.y + box * 0.25), (cb.x + box * 0.75, cb.y + box * 0.75), max(3, int(5 * s)))
                 pg.draw.line(scr, ERR, (cb.x + box * 0.75, cb.y + box * 0.25), (cb.x + box * 0.25, cb.y + box * 0.75), max(3, int(5 * s)))
@@ -544,7 +601,7 @@ class App:
                 pg.draw.lines(scr, OK, False, [(cb.x + box * 0.2, cb.y + box * 0.55), (cb.x + box * 0.42, cb.y + box * 0.78),
                                               (cb.x + box * 0.82, cb.y + box * 0.25)], max(3, int(5 * s)))
             x += box + int(24 * s)
-            scr.blit(tf.render(ports[i]["titulo"], True, ERR if incomp else (ACCENT if sel else TEXT)), (x, yy))
+            scr.blit(tf.render(ports[i]["titulo"], True, ERR if incomp else (YELLOW if sel else TEXT)), (x, yy))
             st, have = install_status(kind, ports[i], reg)
             if incomp:
                 bt = self.font(26, True).render("✘ NO COMPATIBLE · " + rango_batocera(ports[i]), True, ERR)
@@ -567,10 +624,10 @@ class App:
         n = len([i for i in self.checked[self.tab] if i < len(ports)])
         if ports:
             label = "INSTALAR (%d)" % n if n else "INSTALAR"
-            bt = self.font(30, True).render(label, True, BG)
+            bt = self.font(30, True).render(label, True, TEXT)
             br = pg.Rect(0, 0, bt.get_width() + int(60 * s), int(54 * s))
             br.bottomright = (self.w - margin, self.h - int(24 * s))
-            pg.draw.rect(scr, ACCENT if n else OK, br, border_radius=int(10 * s))
+            self.neon_rect(br, MAGENTA if n else (0, 110, 50), YELLOW if n else OK)
             scr.blit(bt, (br.centerx - bt.get_width() // 2, br.centery - bt.get_height() // 2))
             self.install_btn = br
         else:
@@ -583,8 +640,7 @@ class App:
         pg, s, scr = self.pg, self.s, self.screen
         margin = int(120 * s)
         box = pg.Rect(margin, int(130 * s), self.w - 2 * margin, self.h - int(260 * s))
-        pg.draw.rect(scr, PANEL, box, border_radius=int(14 * s))
-        pg.draw.rect(scr, PANEL_BORDER, box, width=max(2, int(2 * s)), border_radius=int(14 * s))
+        self.neon_rect(box, (8, 4, 26), MAGENTA)
         f = self.font(26)
         with self.lock:
             log = list(self.log)
@@ -596,20 +652,24 @@ class App:
         for ln in log[max(0, end - maxl):end]:
             col = ERR if ln.startswith(("ERROR", "!!", "✘")) else (
                 OK if ln.startswith(("✔", "Instalación completada")) else (
-                    ACCENT if ln.startswith("===") else TEXT))
+                    YELLOW if ln.startswith("===") else TEXT))
             scr.blit(f.render(ln[:140], True, col), (box.x + int(24 * s), y))
             y += lh
         if self.progress is not None:
             bar = pg.Rect(box.x + int(24 * s), box.bottom - int(80 * s), box.width - int(48 * s), int(30 * s))
-            pg.draw.rect(scr, PANEL_BORDER, bar, border_radius=int(8 * s))
-            fill = bar.copy()
-            fill.width = int(bar.width * self.progress)
-            pg.draw.rect(scr, ACCENT, fill, border_radius=int(8 * s))
+            pg.draw.rect(scr, PANEL_BORDER, bar, width=max(2, int(2 * s)))
+            # Barra de energía por bloques que pasa de verde a amarillo y a rojo
+            seg, gap = int(18 * s), int(4 * s)
+            n = int((bar.width - 8) // (seg + gap) * self.progress)
+            for k in range(n):
+                f_ = k / max(1, (bar.width - 8) // (seg + gap))
+                col = OK if f_ < 0.5 else (YELLOW if f_ < 0.8 else MAGENTA)
+                pg.draw.rect(scr, col, pg.Rect(bar.x + 4 + k * (seg + gap), bar.y + 4, seg, bar.height - 8))
         elif self.busy:
             dots = "." * (int(time.time() * 2) % 4)
-            scr.blit(f.render("Trabajando" + dots, True, MUTED), (box.x + int(24 * s), box.bottom - int(70 * s)))
+            scr.blit(f.render("CARGANDO" + dots, True, YELLOW), (box.x + int(24 * s), box.bottom - int(70 * s)))
         elif self.state:
-            msg = {"ok": "Instalación completada", "warn": "Completada con errores"}.get(self.state, "La instalación ha fallado")
+            msg = {"ok": "¡NIVEL COMPLETADO!", "warn": "Completada con errores"}.get(self.state, "La instalación ha fallado")
             colr = {"ok": OK, "warn": WARN}.get(self.state, ERR)
             scr.blit(self.font(34, True).render(msg, True, colr),
                      (box.x + int(24 * s), box.bottom - int(75 * s)))

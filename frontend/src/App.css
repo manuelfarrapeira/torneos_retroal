@@ -3641,6 +3641,13 @@ video.shot-thumb {
 .arcade-jugador { text-align: center; font-family: var(--font-pixel); font-size: 12px; padding: 6px 4px; word-break: break-word; }
 .arcade-jugador-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
+/* Puntero propio (solo modo kiosco); sustituye al nativo, que no se ve */
+body.kiosco, body.kiosco * { cursor: none !important; }
+.kiosk-cursor {
+  position: fixed; left: 0; top: 0; z-index: 100000; display: none;
+  pointer-events: none; filter: drop-shadow(0 0 4px #0ff);
+}
+
 /* Leyenda del mando (solo modo kiosco) */
 body.kiosco { padding-bottom: 56px; }
 .kiosk-legend {

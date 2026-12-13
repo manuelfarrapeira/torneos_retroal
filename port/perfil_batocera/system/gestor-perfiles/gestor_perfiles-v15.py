@@ -427,55 +427,56 @@ class GestorPerfiles(Gtk.Window):
         self.set_keep_above(True)
 
         css = b"""
-        window { background-color: #0b0d12; color: #ffffff; }
-        box.capa_oscura { background-color: rgba(11, 13, 18, 0.78); padding: 30px; }
-        label.titulo { font-size: 34px; font-weight: bold; color: #ffffff; margin-bottom: 6px; }
-        label.subtitulo { font-size: 18px; color: #b0bac9; margin-bottom: 18px; }
-        label.nombre_perfil { font-size: 22px; font-weight: bold; color: #ffffff; margin-top: 8px; }
-        label.badge_activo { font-size: 14px; font-weight: bold; color: #2ecc71; }
-        label.badge_inactivo { font-size: 14px; color: #9aa5b5; }
-        label.mas_grande { font-size: 64px; font-weight: bold; color: #7f8c8d; }
+        * { font-family: "DejaVu Sans Mono", monospace; }
+        window { background-color: #060214; color: #f0f0ff; }
+        box.capa_oscura { background-color: rgba(6, 2, 20, 0.80); padding: 30px; }
+        label.titulo { font-size: 34px; font-weight: bold; color: #ffe600; margin-bottom: 6px; text-shadow: 3px 3px 0 #ff28c8; }
+        label.subtitulo { font-size: 18px; color: #00f0ff; margin-bottom: 18px; }
+        label.nombre_perfil { font-size: 22px; font-weight: bold; color: #f0f0ff; margin-top: 8px; }
+        label.badge_activo { font-size: 14px; font-weight: bold; color: #3cff82; }
+        label.badge_inactivo { font-size: 14px; color: #a096d2; }
+        label.mas_grande { font-size: 64px; font-weight: bold; color: #ff28c8; }
         label.toast {
-            background-color: rgba(20, 24, 33, 0.96);
-            color: #ffffff;
+            background-color: rgba(20, 8, 48, 0.97);
+            color: #ffe600;
             font-size: 22px;
             font-weight: bold;
             padding: 16px 32px;
-            border: 3px solid #2ecc71;
-            border-radius: 14px;
+            border: 3px solid #3cff82;
+            border-radius: 0;
         }
 
         button.tarjeta {
-            background: rgba(20, 24, 33, 0.92);
-            border: 3px solid #2a3242;
-            border-radius: 14px;
+            background: rgba(20, 8, 48, 0.92);
+            border: 3px solid #6e32be;
+            border-radius: 0;
             padding: 16px;
         }
         button.tarjeta:focus, button.tarjeta:hover {
-            background: rgba(32, 42, 60, 0.98);
-            border-color: #ffffff;
+            background: rgba(40, 10, 70, 0.98);
+            border-color: #00f0ff;
         }
         button.tarjeta_activa {
-            border-color: #2ecc71;
-            background: rgba(18, 38, 28, 0.95);
+            border-color: #3cff82;
+            background: rgba(10, 40, 30, 0.95);
         }
         button.tarjeta_activa:focus, button.tarjeta_activa:hover {
-            border-color: #ffffff;
-            background: rgba(25, 51, 38, 0.98);
+            border-color: #ffe600;
+            background: rgba(15, 55, 40, 0.98);
         }
 
         button.accion {
             font-size: 18px;
             font-weight: bold;
             padding: 12px 22px;
-            border-radius: 8px;
-            background: rgba(30, 36, 48, 0.95);
-            color: #e2e8f0;
-            border: 2px solid #384254;
+            border-radius: 0;
+            background: rgba(20, 8, 48, 0.95);
+            color: #f0f0ff;
+            border: 2px solid #6e32be;
         }
         button.accion:focus, button.accion:hover {
-            background: #e50914;
-            border-color: #ffffff;
+            background: #ff28c8;
+            border-color: #ffe600;
             color: #ffffff;
         }
 
@@ -483,25 +484,25 @@ class GestorPerfiles(Gtk.Window):
             font-size: 20px;
             font-weight: bold;
             padding: 10px;
-            border-radius: 8px;
-            background: #1e2533;
+            border-radius: 0;
+            background: #140830;
             color: white;
-            border: 2px solid #2e384d;
+            border: 2px solid #6e32be;
         }
         button.tecla:focus, button.tecla:hover {
-            background: #2b579a;
-            border-color: #66b2ff;
+            background: #ff28c8;
+            border-color: #ffe600;
         }
-        button.tecla_ok:focus { background: #27ae60; border-color: #a3e4d7; }
-        button.tecla_del:focus { background: #c0392b; border-color: #f5b7b1; }
+        button.tecla_ok:focus { background: #1fae5c; border-color: #3cff82; }
+        button.tecla_del:focus { background: #c0233a; border-color: #ff4660; }
         label.caja_texto {
             font-size: 28px;
             font-weight: bold;
-            color: #ffffff;
-            background: #181d29;
+            color: #ffe600;
+            background: #0c0420;
             padding: 12px 20px;
-            border-radius: 10px;
-            border: 2px solid #3d4b66;
+            border-radius: 0;
+            border: 2px solid #00f0ff;
         }
         """
         provider = Gtk.CssProvider()
