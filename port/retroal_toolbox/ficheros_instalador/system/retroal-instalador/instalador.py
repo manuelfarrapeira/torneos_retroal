@@ -30,6 +30,9 @@ SCRIPTS_DIR = os.environ.get("RETROAL_SCRIPTS_DIR", "/userdata/roms/scripts")
 BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalador")
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
 REGISTRY = os.path.join(BASE_DIR, "instalados.json")
+VERSION_FILE = os.path.join(BASE_DIR, "version.txt")  # versión de la ToolBox instalada (V1, V2...)
+UPDATE_API = "info_toolbox.php"
+UPDATE_SCRIPT = "instalador_retroal.sh"
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
 # Los instalar.sh dejan aquí un script por colección a activar; se aplican al salir reiniciando ES
 RELEVO_DIR = "/tmp/retroal-relevo.d"
@@ -99,6 +102,34 @@ def fetch_ports(api):
     return [p for p in data if isinstance(p, dict) and p.get("titulo") and p.get("enlace")]
 
 
+def _vnum(v):
+    m = re.match(r"\s*V(\d+)\s*$", str(v or ""), re.I)
+    return int(m.group(1)) if m else None
+
+
+def installed_version():
+    """Versión de la ToolBox instalada (V1, V2...); V0 si no hay registro (instalación anterior al control de versiones)."""
+    try:
+        with open(VERSION_FILE, encoding="utf-8") as f:
+            v = f.read().strip().upper()
+        return v if _vnum(v) is not None else "V0"
+    except OSError:
+        return "V0"
+
+
+def fetch_update():
+    """Consulta la API y devuelve {version, enlace} si hay una versión superior a la instalada, si no None."""
+    req = urllib.request.Request(API_BASE + UPDATE_API, headers={"User-Agent": "retroal-instalador"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    if not isinstance(data, dict) or not data.get("enlace"):
+        return None
+    remote, local = _vnum(data.get("version")), _vnum(installed_version())
+    if remote is None or local is None or remote <= local:
+        return None
+    return {"version": str(data["version"]).strip().upper(), "enlace": data["enlace"]}
+
+
 def reg_key(kind, titulo):
     return kind + "|" + titulo.strip().lower()
 
@@ -165,10 +196,10 @@ def fix_line_endings(root):
                         f.write(data.replace(b"\r\n", b"\n"))
 
 
-def find_installer(root):
+def find_installer(root, name="instalar.sh"):
     best = None
     for dirpath, _dirs, files in os.walk(root):
-        if "instalar.sh" in files:
+        if name in files:
             depth = dirpath[len(root):].count(os.sep)
             if best is None or depth < best[0]:
                 best = (depth, dirpath)
@@ -231,6 +262,10 @@ class App:
         self.avisos = []
         self.log_off = 0  # líneas desplazadas hacia arriba en el log final
         self.install_btn = None
+        self.version = installed_version()
+        self.update = None  # {version, enlace} cuando hay una versión nueva de la ToolBox
+        self.update_btn = None
+        self.restart = False  # tras actualizarse, al volver se relanza la ToolBox
         self.rects = []
         self.tab_rects = []
 
@@ -375,6 +410,88 @@ class App:
         for i in range(len(TABS)):
             threading.Thread(target=work, args=(i,), daemon=True).start()
 
+        def check():
+            try:
+                upd = fetch_update()
+            except Exception:
+                return  # sin internet o API caída: la ToolBox sigue funcionando sin aviso
+            with self.lock:
+                self.update = upd
+        threading.Thread(target=check, daemon=True).start()
+
+    def start_update(self):
+        if self.busy or not self.update or self.mode != "list":
+            return
+        upd = self.update
+        self.busy = True
+        self.started = time.time()
+        self.mode = "install"
+        self.log, self.state, self.progress = [], "", None
+        self.log_off = 0
+        threading.Thread(target=self.update_self, args=(upd,), daemon=True).start()
+
+    def update_self(self, upd):
+        """Descarga el .rar de la ToolBox, ejecuta su instalador_retroal.sh (que se borra a sí mismo y a
+        ficheros_instalador al acabar bien) y elimina la carpeta temporal."""
+        work = os.path.join(TMP_DIR, "toolbox_update")
+        try:
+            self.say("=== Actualizando Retroal ToolBox %s → %s ===" % (self.version, upd["version"]))
+            check_url(upd["enlace"])
+            shutil.rmtree(work, ignore_errors=True)
+            os.makedirs(work)
+            rar = os.path.join(work, "retroal_toolbox.rar")
+            self.say("Descargando Retroal ToolBox…")
+            self.download(upd["enlace"], rar)
+            self.say("Descomprimiendo…")
+            dest = os.path.join(work, "contenido")
+            extract(rar, dest)
+            fix_line_endings(dest)
+            folder = find_installer(dest, UPDATE_SCRIPT)
+            if not folder or not os.path.isdir(os.path.join(folder, "ficheros_instalador")):
+                raise InstallError("El paquete no trae %s y la carpeta ficheros_instalador" % UPDATE_SCRIPT)
+            self.say("Ejecutando %s…" % UPDATE_SCRIPT)
+            p = subprocess.Popen(["bash", os.path.join(folder, UPDATE_SCRIPT)], cwd=folder, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            for line in p.stdout:
+                line = line.rstrip()
+                if line:
+                    self.say(line)
+            if p.wait() != 0:
+                raise InstallError("%s terminó con error (código %d)" % (UPDATE_SCRIPT, p.returncode))
+            self.version = installed_version()
+            if _vnum(self.version) != _vnum(upd["version"]):
+                raise InstallError("La versión instalada es %s, se esperaba %s" % (self.version, upd["version"]))
+            with self.lock:
+                self.update = None
+            self.restart = True
+            self.say("✔ Retroal ToolBox actualizada a %s" % self.version)
+            self.say("Pulsa B para reiniciar la ToolBox con la nueva versión")
+            self.state = "ok"
+        except Exception as e:
+            self.say("✘ ERROR: %s" % e)
+            self.state = "error"
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            self.progress = None
+            self.busy = False
+
+    def download(self, url, rar):
+        req = urllib.request.Request(url, headers={"User-Agent": "retroal-instalador"})
+        with urllib.request.urlopen(req, timeout=30) as r, open(rar, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            if "json" in (r.headers.get("Content-Type") or ""):
+                raise InstallError("El servidor no ofrece el fichero")
+            done = 0
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                self.progress = done / total if total else None
+        self.progress = None
+        self.say("Descarga completada (%.1f MB)" % (os.path.getsize(rar) / 1048576.0))
+
     def change_tab(self, d):
         self.tab = (self.tab + d) % len(TABS)
 
@@ -461,21 +578,7 @@ class App:
             os.makedirs(work)
             rar = os.path.join(work, "paquete.rar")
             self.say("Descargando %s…" % port["titulo"])
-            req = urllib.request.Request(port["enlace"], headers={"User-Agent": "retroal-instalador"})
-            with urllib.request.urlopen(req, timeout=30) as r, open(rar, "wb") as f:
-                total = int(r.headers.get("Content-Length") or 0)
-                if "json" in (r.headers.get("Content-Type") or ""):
-                    raise InstallError("El servidor no ofrece el fichero")
-                done = 0
-                while True:
-                    chunk = r.read(256 * 1024)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    done += len(chunk)
-                    self.progress = done / total if total else None
-            self.progress = None
-            self.say("Descarga completada (%.1f MB)" % (os.path.getsize(rar) / 1048576.0))
+            self.download(port["enlace"], rar)
             self.say("Descomprimiendo…")
             dest = os.path.join(work, "contenido")
             extract(rar, dest)
@@ -527,11 +630,20 @@ class App:
         self.draw_background()
         self.glow_text("★ RETROAL TOOLBOX ★", 50, YELLOW, MAGENTA, 0, int(16 * s), center=True)
         vt = self.font(26, True).render(
-            "BATOCERA %s" % self.bat_ver if self.bat_ver is not None else "BATOCERA ?", True, ACCENT)
+            "TOOLBOX %s · BATOCERA %s" % (self.version, self.bat_ver if self.bat_ver is not None else "?"), True, ACCENT)
         scr.blit(vt, (self.w - vt.get_width() - int(40 * s), int(30 * s)))
+        self.update_btn = None
         if self.mode == "install":
             self.draw_install()
         else:
+            with self.lock:
+                upd = self.update
+            if upd:
+                bt = self.font(26, True).render("⬆ ACTUALIZAR A %s (Y)" % upd["version"], True, TEXT)
+                br = self.pg.Rect(int(40 * s), int(22 * s), bt.get_width() + int(40 * s), int(54 * s))
+                self.neon_rect(br, MAGENTA if int(time.time() * 2) % 2 == 0 else (150, 20, 120), YELLOW)
+                scr.blit(bt, (br.centerx - bt.get_width() // 2, br.centery - bt.get_height() // 2))
+                self.update_btn = br
             self.draw_tabs()
             self.draw_list()
         if int(time.time() * 2) % 2 == 0:
@@ -725,7 +837,7 @@ class App:
         elif self.busy:
             self.draw_hints([("a", "Salir (la instalación tarda demasiado)")], margin, self.h - int(70 * s), self.font(26))
         else:
-            self.draw_hints([("updown", "Desplazar log"), ("b", "Volver"), ("a", "Salir")], margin,
+            self.draw_hints([("updown", "Desplazar log"), ("b", "Reiniciar" if self.restart else "Volver"), ("a", "Salir")], margin,
                             self.h - int(70 * s), self.font(26))
 
 
@@ -784,7 +896,10 @@ def main():
                     app.scroll_log(10 if e.button == 4 else -10)
                 elif not app.busy and ((e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_SPACE)) or
                                   (e.type == pygame.JOYBUTTONDOWN and e.button == 0)):
-                    app.mode = "list"
+                    if app.restart:
+                        running = False
+                    else:
+                        app.mode = "list"
                 elif e.type == pygame.JOYBUTTONDOWN and e.button == 1:
                     running = False
             elif e.type == pygame.KEYDOWN:
@@ -804,6 +919,8 @@ def main():
                     app.toggle()
                 elif e.key == pygame.K_a:
                     app.toggle_all()
+                elif e.key == pygame.K_u:
+                    app.start_update()
                 elif e.key == pygame.K_F5:
                     app.load()
             elif e.type == pygame.JOYHATMOTION:
@@ -818,6 +935,8 @@ def main():
                     app.toggle()
                 elif e.button == 3:
                     app.toggle_all()
+                elif e.button == 2:
+                    app.start_update()
                 elif e.button == 7:
                     app.start_install()
                 elif e.button == 4:
@@ -848,10 +967,14 @@ def main():
                         app.toggle(i)
                 if app.install_btn and app.install_btn.collidepoint(e.pos):
                     app.start_install()
+                if app.update_btn and app.update_btn.collidepoint(e.pos):
+                    app.start_update()
         app.draw()
         pygame.display.flip()
     pygame.quit()
     al_salir()
+    if app.restart:
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
 RELEVO_ES = (

@@ -56,6 +56,8 @@ copiar_texto "$ORIGEN/system/retroal-instalador/instalador.py" "$APP_DIR/instala
 chmod 755 "$APP_DIR/instalador.py"
 mkdir -p "$APP_DIR/iconos"
 cp "$ORIGEN/system/retroal-instalador/iconos/"*.png "$APP_DIR/iconos/"
+# Versión instalada de la ToolBox: la app la compara con la de info_toolbox.php para ofrecer la actualización
+copiar_texto "$ORIGEN/system/retroal-instalador/version.txt" "$APP_DIR/version.txt"
 
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
 paso "Instalando el port \"$NOMBRE\" en Scripts"
