@@ -126,3 +126,8 @@ case "$ORIGEN" in
 esac
 rm -f "$0"
 echo "Eliminados: $0 y $ORIGEN"
+# Si se copió dentro de una carpeta /userdata/instalador-* (instalación manual), se elimina entera
+RAIZ="$(dirname "$ORIGEN")"
+case "$RAIZ" in
+  /userdata/instalador-*) cd / && rm -rf "$RAIZ" && echo "Eliminada la carpeta $RAIZ" ;;
+esac

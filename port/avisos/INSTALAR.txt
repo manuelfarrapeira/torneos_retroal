@@ -22,7 +22,8 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
    Ayuda (/userdata/roms/ayuda), lo registra en su gamelist.xml (con copia .bak, sin pisar lo que ya
    exista), prepara el sistema Ayuda para ejecutar .sh y reinicia EmulationStation. Se puede ejecutar
    varias veces.
-4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+4. Al terminar, el instalador elimina la carpeta /userdata/instalador-avisos.
+5. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
 MANDO / TECLADO
   Lista: D-pad/stick/ratón mover, A o clic = reproducir, B = salir, START/SELECT = recargar.
   Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, botón R (-60 s) / botón L (+60 s), stick arriba/abajo

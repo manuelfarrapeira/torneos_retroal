@@ -130,6 +130,12 @@ fi
 
 paso "Instalación completada. Busca '${NOMBRE}' en el sistema Ayuda (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
 
+# Si se copió a /userdata/instalador-* (instalación manual), el instalador ya no hace falta: se elimina
+# (con la ToolBox se descomprime en una carpeta temporal que la propia ToolBox borra).
+case "$ORIGEN" in
+  /userdata/instalador-*) cd / && rm -rf "$ORIGEN" && echo "Eliminada la carpeta $ORIGEN" ;;
+esac
+
 # EmulationStation reescribe es_settings.cfg al cerrarse y hay que reiniciarlo para que lea el
 # sistema Ayuda modificado.
 if [ $ES_ACTIVO = 1 ]; then
