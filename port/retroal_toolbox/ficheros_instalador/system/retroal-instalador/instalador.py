@@ -26,7 +26,6 @@ TABS = [
     ("scripts", "SCRIPTS", "info_scripts.php", "No hay scripts disponibles"),
     ("servicios", "SERVICIOS", "info_servicios.php", "No hay servicios disponibles"),
 ]
-UPDATE_TAB = 1  # vista de actualización de la ToolBox (la 0 es la lista)
 SCRIPTS_DIR = os.environ.get("RETROAL_SCRIPTS_DIR", "/userdata/roms/scripts")
 BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalador")
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
@@ -249,7 +248,6 @@ class App:
         self.w, self.h = screen.get_size()
         self.s = self.h / 1080.0
         self.fonts = {}
-        self.tab = 0
         self.main = {"items": [], "sel": 0, "scroll": 0.0, "status": "Consultando…"}  # lista única con ports, scripts y servicios
         self.sections = [None] * len(TABS)  # (items, error) de cada tipo, o None mientras se consulta
         self.mode = "list"  # list | install
@@ -266,14 +264,12 @@ class App:
         self.install_btn = None
         self.version = installed_version()
         self.update = None  # {version, enlace} cuando hay una versión nueva de la ToolBox
-        self.update_btn = None
         self.confirm = False  # diálogo «¿Actualizar?» abierto
         self.confirm_ok = False
         self.confirm_axis = 0.0
         self.confirm_rects = []
         self.restart = False  # tras actualizarse, al volver se relanza la ToolBox
         self.rects = []
-        self.tab_rects = []
 
     @property
     def ports(self):
@@ -522,9 +518,6 @@ class App:
         self.progress = None
         self.say("Descarga completada (%.1f MB)" % (os.path.getsize(rar) / 1048576.0))
 
-    def change_tab(self, d):
-        self.tab = (self.tab + d) % self.n_tabs()
-
     def say(self, text):
         with self.lock:
             self.log.append(text)
@@ -538,11 +531,8 @@ class App:
         return 0 <= i < len(self.ports) and compatible(self.ports[i], self.bat_ver)
 
     def toggle(self, i=None):
-        if self.tab == UPDATE_TAB:
-            self.ask_update()
-            return
         i = self.sel if i is None else i
-        if not self.ports or self.busy or not self.ok_ver(i):
+        if i < 0 or not self.ports or self.busy or not self.ok_ver(i):
             return
         marks = self.checked
         marks.symmetric_difference_update({i})
@@ -558,7 +548,7 @@ class App:
             marks.update(validos)
 
     def start_install(self):
-        if self.tab == UPDATE_TAB:
+        if self.sel < 0:  # fila «Actualizar ToolBox»: primero pide confirmación
             self.ask_update()
             return
         if self.busy or not self.ports:
@@ -659,8 +649,16 @@ class App:
 
     # --- navegación ---
     def move(self, d):
-        if self.ports:
-            self.sel = (self.sel + d) % len(self.ports)
+        """Mueve el foco; con una versión nueva de la ToolBox la fila de actualizar (sel = -1) va la primera."""
+        lo = -1 if self.update else 0
+        if len(self.ports) - lo == 0:
+            return
+        n = self.sel + d
+        if n > len(self.ports) - 1:
+            n = lo
+        elif n < lo:
+            n = len(self.ports) - 1
+        self.sel = n
 
     def draw(self):
         scr, s = self.screen, self.s
@@ -672,25 +670,13 @@ class App:
         if self.mode == "install":
             self.draw_install()
         else:
-            n = self.n_tabs()
-            if self.tab >= n:
-                self.tab = 0
-            self.draw_tabs()
-            if self.tab == UPDATE_TAB:
-                self.draw_update()
-            else:
-                self.draw_list()
+            self.draw_list()
             if self.confirm:
                 self.draw_confirm()
         if int(time.time() * 2) % 2 == 0:
             ic = self.font(24, True).render("INSERT COIN", True, MAGENTA)
             scr.blit(ic, ((self.w - ic.get_width()) // 2, self.h - int(50 * s)))
         self.draw_scanlines()
-
-    def n_tabs(self):
-        """Las pestañas de TABS y, al final, la de actualización cuando hay una versión nueva."""
-        with self.lock:
-            return 1 + (1 if self.update else 0)
 
     def ask_update(self):
         if self.update and not self.busy:
@@ -725,30 +711,6 @@ class App:
                 if r.collidepoint(e.pos):
                     self.answer_update(ok)
 
-    def draw_update(self):
-        pg, s, scr = self.pg, self.s, self.screen
-        self.rects, self.install_btn = [], None
-        with self.lock:
-            upd = self.update
-        margin = int(120 * s)
-        box = pg.Rect(margin, int(175 * s), self.w - 2 * margin, int(330 * s))
-        self.neon_rect(box, PANEL, MAGENTA, 5)
-        lines = [("¡NUEVA VERSIÓN DISPONIBLE!", self.font(44, True), YELLOW),
-                 ("Instalada: %s    Disponible: %s" % (self.version, upd["version"] if upd else "?"), self.font(34), TEXT),
-                 ("Descarga la última versión de Retroal ToolBox y la instala.", self.font(28), MUTED)]
-        y = box.y + int(30 * s)
-        for txt, f, col in lines:
-            img = f.render(txt, True, col)
-            scr.blit(img, (box.centerx - img.get_width() // 2, y))
-            y += img.get_height() + int(22 * s)
-        bt = self.font(34, True).render("ACTUALIZAR", True, TEXT)
-        self.update_btn = pg.Rect(0, 0, bt.get_width() + int(80 * s), int(60 * s))
-        self.update_btn.midbottom = (box.centerx, box.bottom - int(25 * s))
-        self.neon_rect(self.update_btn, MAGENTA, YELLOW)
-        scr.blit(bt, (self.update_btn.centerx - bt.get_width() // 2, self.update_btn.centery - bt.get_height() // 2))
-        self.draw_hints([("leftright", "Pestaña"), ("b", "Actualizar"), ("a", "Salir")],
-                        margin, self.h - int(70 * s), self.font(26))
-
     def draw_confirm(self):
         pg, s, scr = self.pg, self.s, self.screen
         veil = pg.Surface((self.w, self.h), pg.SRCALPHA)
@@ -773,28 +735,6 @@ class App:
             scr.blit(img, (r.centerx - img.get_width() // 2, r.centery - img.get_height() // 2))
             self.confirm_rects.append((r, ok))
 
-    def draw_tabs(self):
-        pg, s, scr = self.pg, self.s, self.screen
-        f = self.font(30, True)
-        margin = int(120 * s)
-        gap = int(16 * s)
-        self.tab_rects = []
-        if self.n_tabs() < 2:
-            return
-        # En la lista solo se ofrece la actualización; en la vista de actualización, también volver a la lista
-        names = [(UPDATE_TAB, "⬆ ACTUALIZAR")] if self.tab == 0 else [(0, "◄ VOLVER"), (UPDATE_TAB, "⬆ ACTUALIZAR")]
-        tw = (self.w - 2 * margin - (len(names) - 1) * gap) // len(names)
-        for k, (i, name) in enumerate(names):
-            r = pg.Rect(margin + k * (tw + gap), int(95 * s), tw, int(54 * s))
-            act = i == self.tab
-            fill = MAGENTA if act else PANEL
-            if i == UPDATE_TAB and int(time.time() * 2) % 2 == 0:
-                fill = MAGENTA if act else (150, 20, 120)  # parpadea para llamar la atención
-            self.neon_rect(r, fill, YELLOW if act else PANEL_BORDER)
-            txt = f.render(("► " if act else "") + name, True, TEXT if act else MUTED)
-            scr.blit(txt, (r.centerx - txt.get_width() // 2, r.centery - txt.get_height() // 2))
-            self.tab_rects.append((r, i))
-
     def status_label(self, p, reg):
         """Texto y color del estado de un elemento (no compatible, instalado, actualizable o su versión)."""
         if not compatible(p, self.bat_ver):
@@ -809,12 +749,13 @@ class App:
 
     def draw_list(self):
         pg, s, scr = self.pg, self.s, self.screen
-        top, bottom = int((162 if self.n_tabs() > 1 else 100) * s), self.h - int(90 * s)
+        top, bottom = int(100 * s), self.h - int(90 * s)
         margin = int(120 * s)
         width = self.w - 2 * margin
         self.rects = []
         with self.lock:
-            ports, status = list(self.ports), self.status
+            ports, status, upd = list(self.ports), self.status, self.update
+        ofs = 1 if upd else 0  # la fila de actualizar ocupa el primer hueco
         reg = load_registry()
         if not ports:
             txt = self.font(34).render(status, True, ERR if "No se pudo" in status else MUTED)
@@ -827,19 +768,27 @@ class App:
         row_h, row_gap = int(66 * s), int(10 * s)
         title_w = left_w - int(30 * s) - box - int(20 * s) - int(16 * s)
         view = bottom - top
-        if ports:
-            self.sel = min(self.sel, len(ports) - 1)
-            cy = self.sel * (row_h + row_gap)
+        self.sel = max(-ofs, min(self.sel, len(ports) - 1))
+        if ports or upd:
+            cy = (self.sel + ofs) * (row_h + row_gap)
             if cy < self.scroll:
                 self.scroll = cy
             elif cy + row_h > self.scroll + view:
                 self.scroll = cy + row_h - view
         scr.set_clip(pg.Rect(0, top, self.w, bottom - top))
-        for i, p in enumerate(ports):
-            r = pg.Rect(margin, top + i * (row_h + row_gap) - int(self.scroll), left_w, row_h)
+        for i in range(-ofs, len(ports)):
+            r = pg.Rect(margin, top + (i + ofs) * (row_h + row_gap) - int(self.scroll), left_w, row_h)
             if r.bottom < top or r.top > bottom:
                 continue
             sel = i == self.sel
+            if i < 0:
+                blink = int(time.time() * 2) % 2 == 0
+                self.neon_rect(r, (150, 20, 120) if blink else MAGENTA, YELLOW if sel else ACCENT, 5 if sel else 2)
+                ut = tf.render("⬆ ACTUALIZAR TOOLBOX", True, YELLOW if sel else TEXT)
+                scr.blit(ut, (r.x + int(30 * s), r.centery - ut.get_height() // 2))
+                self.rects.append((r, i))
+                continue
+            p = ports[i]
             incomp = not compatible(p, self.bat_ver)
             self.neon_rect(r, (60, 10, 28) if incomp else PANEL, ERR if incomp else (ACCENT if sel else PANEL_BORDER),
                            5 if sel else 2)
@@ -860,16 +809,21 @@ class App:
             scr.blit(tt, (cb.right + int(20 * s), r.centery - tt.get_height() // 2))
             self.rects.append((r, i))
         scr.set_clip(None)
-        if ports:
-            p = ports[self.sel]
+        if ports or upd:
+            p = ports[self.sel] if self.sel >= 0 else None
             d = pg.Rect(margin + left_w + gap, top, width - left_w - gap, view)
             self.neon_rect(d, PANEL, ACCENT)
             x, yy = d.x + int(30 * s), d.y + int(24 * s)
             inner = d.width - int(60 * s)
+            if p is None:
+                p = {"titulo": "¡NUEVA VERSIÓN DISPONIBLE!",
+                     "resumen": "Descarga la última versión de Retroal ToolBox y la instala. Al pulsar INSTALAR se pedirá confirmación y la app se reiniciará."}
+                slabel, scol = "Instalada: %s    Disponible: %s" % (self.version, upd["version"]), WARN
+            else:
+                slabel, scol = self.status_label(p, reg)
             for ln in self.wrap(self.font(38, True), p["titulo"], inner):
                 scr.blit(self.font(38, True).render(ln, True, YELLOW), (x, yy))
                 yy += self.font(38, True).get_linesize()
-            slabel, scol = self.status_label(p, reg)
             if slabel:
                 scr.blit(sf.render(slabel, True, scol), (x, yy + int(6 * s)))
                 yy += sf.get_linesize() + int(6 * s)
@@ -880,8 +834,9 @@ class App:
                 scr.blit(bf.render(ln, True, TEXT), (x, yy))
                 yy += bf.get_linesize()
         n = len([i for i in self.checked if i < len(ports)])
-        if ports:
-            label = "INSTALAR (%d)" % n if n else "INSTALAR"
+        if ports or upd:
+            label = "ACTUALIZAR" if self.sel < 0 else ("INSTALAR (%d)" % n if n else "INSTALAR")
+            n = n or int(self.sel < 0)
             bt = self.font(30, True).render(label, True, TEXT)
             br = pg.Rect(0, 0, bt.get_width() + int(60 * s), int(54 * s))
             br.bottomright = (self.w - margin, self.h - int(24 * s))
@@ -891,8 +846,6 @@ class App:
         else:
             self.install_btn = None
         hints = [("updown", "Elegir"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"), ("a", "Salir")]
-        if self.n_tabs() > 1:
-            hints.insert(0, ("leftright", "Pestaña"))
         self.draw_hints(hints, margin, self.h - int(70 * s), self.font(26))
 
     @staticmethod
@@ -1058,10 +1011,6 @@ def main():
                     app.move(-1)
                 elif e.key == pygame.K_DOWN:
                     app.move(1)
-                elif e.key in (pygame.K_LEFT, pygame.K_PAGEUP):
-                    app.change_tab(-1)
-                elif e.key in (pygame.K_RIGHT, pygame.K_PAGEDOWN, pygame.K_TAB):
-                    app.change_tab(1)
                 elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     app.start_install()
                 elif e.key == pygame.K_SPACE:
@@ -1073,8 +1022,6 @@ def main():
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[1]:
                     app.move(-e.value[1])
-                elif e.value[0]:
-                    app.change_tab(e.value[0])
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
                     running = False
@@ -1084,10 +1031,6 @@ def main():
                     app.toggle_all()
                 elif e.button == 7:
                     app.start_install()
-                elif e.button == 4:
-                    app.change_tab(-1)
-                elif e.button == 5:
-                    app.change_tab(1)
                 elif e.button == 6:
                     app.load()
             elif e.type == pygame.JOYAXISMOTION:
@@ -1095,25 +1038,17 @@ def main():
                 if e.axis == 1 and abs(e.value) > 0.7 and now - last_axis > 0.25:
                     last_axis = now
                     app.move(1 if e.value > 0 else -1)
-                elif e.axis == 0 and abs(e.value) > 0.7 and now - last_axis > 0.35:
-                    last_axis = now
-                    app.change_tab(1 if e.value > 0 else -1)
             elif e.type == pygame.MOUSEMOTION:
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):
                         app.sel = i
             elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
-                for r, i in app.tab_rects:
-                    if r.collidepoint(e.pos):
-                        app.tab = i
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):
                         app.sel = i
-                        app.toggle(i)
+                        app.toggle(i) if i >= 0 else app.ask_update()
                 if app.install_btn and app.install_btn.collidepoint(e.pos):
                     app.start_install()
-                if app.update_btn and app.tab == UPDATE_TAB and app.update_btn.collidepoint(e.pos):
-                    app.ask_update()
         app.draw()
         pygame.display.flip()
     pygame.quit()

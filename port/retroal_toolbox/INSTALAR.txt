@@ -21,7 +21,7 @@ Instalacion en Batocera:
      Si la instalacion falla, se conservan para poder reintentar.
 
 Manejo: arriba/abajo elegir, B marcar, Y marcar todos, START instalar, A salir
-(izquierda/derecha solo cambia de vista cuando hay una actualizacion de la ToolBox). Durante la instalacion no se puede salir hasta
+Durante la instalacion no se puede salir hasta
 pasados 5 minutos (por si se cuelga).
 Necesita internet y unrar/7z/bsdtar (vienen con Batocera).
 
@@ -30,7 +30,8 @@ Autoactualizacion
     (V1, V2...; sale arriba a la derecha) y viene en ficheros_instalador/system/
     retroal-instalador/version.txt: subela en cada release.
   - Al abrir (y con START) consulta info_toolbox.php. Si la version publicada es
-    mayor aparece arriba a la izquierda el boton "ACTUALIZAR A Vn" (clic, Y o tecla U).
+    mayor aparece, encima de la lista y sin casilla, la fila "ACTUALIZAR TOOLBOX": al ponerle
+    el foco y pulsar START (o clic) pide confirmacion y se actualiza.
   - Descarga retroal_toolbox.rar (que debe contener instalador_retroal.sh y la carpeta
     ficheros_instalador), ejecuta el instalador, que se elimina a si mismo junto con
     ficheros_instalador, y borra la carpeta temporal. Con B se reinicia la ToolBox.
