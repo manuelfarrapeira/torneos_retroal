@@ -356,7 +356,7 @@ def sincronizar_saves(origen, destino):
     ])
 
 
-def crear_primer_perfil_desde_actual(nombre_perfil):
+def crear_primer_perfil_desde_actual(nombre_perfil, ruta_avatar=None):
     log(f"Configurando primer perfil '{nombre_perfil}' con el estado actual del sistema...")
     sincronizar_saves("/userdata/saves/", f"{BASE}/{nombre_perfil}/saves/")
 
@@ -372,7 +372,7 @@ def crear_primer_perfil_desde_actual(nombre_perfil):
 
     with open(ACTIVO_FILE, "w", encoding="utf-8") as f:
         f.write(nombre_perfil)
-    avatar = obtener_avatar_perfil(nombre_perfil)
+    avatar = ruta_avatar or obtener_avatar_perfil(nombre_perfil)
     asignar_avatar_perfil(nombre_perfil, avatar)
     actualizar_tema_animatics(nombre_perfil, avatar)
 
@@ -650,6 +650,15 @@ class GestorPerfiles(Gtk.Window):
         )
 
     def finalizar_primer_uso(self, nombre):
+        if obtener_imagenes_disponibles():
+            self.on_galeria_avatares(
+                None, nombre,
+                al_elegir=lambda r: self.crear_primer_perfil_con_avatar(nombre, r),
+                volver=self.pantalla_primer_uso)
+        else:
+            self.crear_primer_perfil_con_avatar(nombre, None)
+
+    def crear_primer_perfil_con_avatar(self, nombre, ruta_avatar):
         self.limpiar_ui()
         self.accion_atras = None
         lbl = Gtk.Label(label=f"Creando backup gamelist-original.xml, plantilla limpia\ny perfil '{nombre}'... Espera unos segundos.")
@@ -660,7 +669,7 @@ class GestorPerfiles(Gtk.Window):
             Gtk.main_iteration()
 
         inicializar_backups_y_limpios(forzar=False)
-        crear_primer_perfil_desde_actual(nombre)
+        crear_primer_perfil_desde_actual(nombre, ruta_avatar)
         # Se reinicia ES para que cargue el nombre del perfil y la opción del tema que lo muestra
         detener_emulationstation()
         activar_nick_personalizado()
@@ -825,11 +834,12 @@ class GestorPerfiles(Gtk.Window):
         if primer:
             GLib.idle_add(primer.grab_focus)
 
-    def on_galeria_avatares(self, widget, perfil, al_elegir=None):
+    def on_galeria_avatares(self, widget, perfil, al_elegir=None, volver=None):
         # al_elegir: si se indica (creación de perfil), se llama con la ruta elegida en vez de guardar el avatar
+        volver = volver or self.construir_menu
         self.limpiar_ui()
         if al_elegir:
-            self.accion_atras = self.construir_menu
+            self.accion_atras = volver
         else:
             self.accion_atras = lambda: self.on_elegir_perfil_para_avatar(None)
 
@@ -881,7 +891,7 @@ class GestorPerfiles(Gtk.Window):
         btn_volver = Gtk.Button(label="<<  Cancelar")
         btn_volver.get_style_context().add_class("accion")
         btn_volver.set_halign(Gtk.Align.CENTER)
-        btn_volver.connect("clicked", lambda w: self.construir_menu())
+        btn_volver.connect("clicked", lambda w: volver())
         self.vbox.pack_start(btn_volver, False, False, 10)
         self.show_all()
         if primer:
