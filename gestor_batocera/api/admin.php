@@ -13,6 +13,10 @@ $esTutorial = $seccion === 'tutoriales';
 
 if ($seccion === 'toolbox') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (($b['accion'] ?? '') === 'activar') {
+            $db->prepare('INSERT INTO ajustes (clave, valor) VALUES ("toolbox_activo", ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')->execute([empty($b['activo']) ? '0' : '1']);
+            ok(['ok' => true]);
+        }
         if (($b['accion'] ?? '') !== 'guardar') fail('Acción no válida');
         $version = strtoupper(trim((string) ($b['version'] ?? '')));
         if (!preg_match('/^V[0-9]{1,8}$/', $version)) fail('La versión debe ser V seguida de un número (ej. V1)');
@@ -20,17 +24,17 @@ if ($seccion === 'toolbox') {
         ok(['ok' => true]);
     }
     $ruta = rutaToolbox();
-    ok(['version' => versionToolbox($db), 'fichero' => $ruta ? basename($ruta) : '', 'existe' => $ruta !== null]);
+    ok(['version' => versionToolbox($db), 'activo' => toolboxActivo($db), 'fichero' => $ruta ? basename($ruta) : '', 'existe' => $ruta !== null]);
 }
 
 if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($esTutorial) {
-        $filas = $db->query('SELECT id, titulo, enlace, orden FROM tutoriales ORDER BY orden, id')->fetchAll();
+        $filas = $db->query('SELECT id, titulo, enlace, orden, activo FROM tutoriales ORDER BY orden, id')->fetchAll();
         ok(['items' => $filas]);
     }
-    $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden FROM elementos WHERE seccion = ? ORDER BY orden, id');
+    $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden, activo FROM elementos WHERE seccion = ? ORDER BY orden, id');
     $st->execute([$seccion]);
     $filas = $st->fetchAll();
     foreach ($filas as &$f) $f['existe'] = ficheroExiste($seccion, $f['fichero']);
@@ -46,6 +50,10 @@ $extra = $esTutorial ? '' : ' AND seccion = ' . $db->quote($seccion);
 
 if ($accion === 'borrar') {
     $db->prepare("DELETE FROM $tabla WHERE id = ?$extra")->execute([$id]);
+    ok(['ok' => true]);
+}
+if ($accion === 'activar') {
+    $db->prepare("UPDATE $tabla SET activo = ? WHERE id = ?$extra")->execute([empty($b['activo']) ? 0 : 1, $id]);
     ok(['ok' => true]);
 }
 if ($accion !== 'guardar') fail('Acción no válida');

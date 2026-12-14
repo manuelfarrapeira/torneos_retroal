@@ -9,7 +9,7 @@ if (!isset($seccion) || !in_array($seccion, SECCIONES, true)) fail('Sección no 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') fail('Método no permitido', 405);
 
 $db = db();
-$st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta FROM elementos WHERE seccion = ? ORDER BY orden, id');
+$st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta FROM elementos WHERE seccion = ? AND activo = 1 ORDER BY orden, id');
 $st->execute([$seccion]);
 $filas = array_values(array_filter($st->fetchAll(), fn($f) => ficheroExiste($seccion, $f['fichero'])));
 

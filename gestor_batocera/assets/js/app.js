@@ -79,6 +79,7 @@
     try {
       const r = await api('api/admin.php?seccion=toolbox');
       $('tb-version').value = r.version;
+      $('tb-activo').checked = r.activo;
       $('tb-fichero').innerHTML = r.existe
         ? `FICHERO: ${esc(r.fichero)} <span class="si">[OK]</span>`
         : 'FICHERO: retroal_toolbox.rar <span class="no">[NO EXISTE EN descargas/ - no se publica]</span>';
@@ -86,6 +87,16 @@
       aviso(e.message, true);
     }
   }
+
+  $('tb-activo').addEventListener('change', async (e) => {
+    try {
+      await api('api/admin.php', { seccion: 'toolbox', accion: 'activar', activo: e.target.checked });
+      aviso(e.target.checked ? '✔ ACTIVADO (visible en la API)' : '✔ DESACTIVADO (oculto en la API)');
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      aviso(err.message, true);
+    }
+  });
 
   $('form-toolbox').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -107,7 +118,7 @@
       return;
     }
     $('lista').innerHTML = items.map((it) => `
-      <article class="item">
+      <article class="item${it.activo ? '' : ' inactivo'}">
         <div>
           <h3>${esc(it.titulo)}${!esTut && it.version ? ` <span class="version">${esc(it.version)}</span>` : ""}</h3>
           ${esTut ? `<p class="meta">${esc(it.enlace)}</p>` : `
@@ -118,6 +129,7 @@
           <p class="meta">ORDEN: ${it.orden}</p>
         </div>
         <div class="acciones-item">
+          <label class="check-activo"><input type="checkbox" data-activo="${it.id}" ${it.activo ? 'checked' : ''}> ACTIVO</label>
           <button class="boton chico" data-editar="${it.id}">EDITAR</button>
           <button class="boton chico rojo" data-borrar="${it.id}">BORRAR</button>
         </div>
@@ -173,6 +185,19 @@
   $('btn-cancelar').addEventListener('click', () => { $('modal').hidden = true; });
   $('modal').addEventListener('mousedown', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; } });
+
+  $('lista').addEventListener('change', async (e) => {
+    const ch = e.target.closest('[data-activo]');
+    if (!ch) return;
+    try {
+      await api('api/admin.php', { seccion, accion: 'activar', id: Number(ch.dataset.activo), activo: ch.checked });
+      aviso(ch.checked ? '✔ ACTIVADO (visible en la API)' : '✔ DESACTIVADO (oculto en la API)');
+      cargar();
+    } catch (err) {
+      ch.checked = !ch.checked;
+      aviso(err.message, true);
+    }
+  });
 
   $('lista').addEventListener('click', async (e) => {
     const ed = e.target.closest('[data-editar]');

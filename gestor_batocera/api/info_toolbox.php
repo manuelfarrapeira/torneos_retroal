@@ -6,9 +6,10 @@ require __DIR__ . '/common.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') fail('Método no permitido', 405);
 
-$version = versionToolbox(db());
+$db = db();
+$version = versionToolbox($db);
 $ruta = rutaToolbox();
-if ($version === '' || $ruta === null) fail('Retroal ToolBox no está publicado', 404);
+if (!toolboxActivo($db) || $version === '' || $ruta === null) fail('Retroal ToolBox no está publicado', 404);
 
 if (isset($_GET['descargar'])) {
     header_remove('Content-Type');

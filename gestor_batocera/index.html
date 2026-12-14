@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/retro.css?v=3">
+<link rel="stylesheet" href="assets/css/retro.css?v=4">
 </head>
 <body>
 <div class="crt"></div>
@@ -44,6 +44,7 @@
         <p class="ayuda">Sube retroal_toolbox.rar por FTP a la carpeta descargas/ e indica aquí la versión publicada.</p>
         <form id="form-toolbox">
           <label>VERSION (V1, V2...)<input id="tb-version" maxlength="10" placeholder="V1" pattern="V[0-9]+" title="V seguida de un número, por ejemplo V1" required></label>
+          <label class="check-activo"><input type="checkbox" id="tb-activo"> ACTIVO (visible en la API)</label>
           <p class="meta" id="tb-fichero"></p>
           <p id="tb-error" class="error" role="alert"></p>
           <div class="acciones">
@@ -90,6 +91,6 @@
 </div>
 
 <div id="aviso" class="aviso" hidden></div>
-<script src="assets/js/app.js?v=4"></script>
+<script src="assets/js/app.js?v=6"></script>
 </body>
 </html>

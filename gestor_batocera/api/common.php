@@ -80,6 +80,11 @@ function db(): PDO {
         clave TEXT PRIMARY KEY,
         valor TEXT NOT NULL DEFAULT ""
     )');
+    // Migración: activo=0 oculta el elemento de la API pública
+    foreach (['elementos', 'tutoriales'] as $t) {
+        $c = array_column($db->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array('activo', $c, true)) $db->exec("ALTER TABLE $t ADD COLUMN activo INTEGER NOT NULL DEFAULT 1");
+    }
     sembrar($db);
     return $db;
 }
@@ -175,6 +180,12 @@ function versionToolbox(PDO $db): string {
     $st = $db->prepare('SELECT valor FROM ajustes WHERE clave = "toolbox_version"');
     $st->execute();
     return (string) ($st->fetchColumn() ?: '');
+}
+
+function toolboxActivo(PDO $db): bool {
+    $st = $db->prepare('SELECT valor FROM ajustes WHERE clave = "toolbox_activo"');
+    $st->execute();
+    return $st->fetchColumn() !== '0';
 }
 
 function rutaToolbox(): ?string {

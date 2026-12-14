@@ -122,6 +122,10 @@ h2 { margin: 0; font-size: 17px; color: var(--cian); text-shadow: 2px 2px 0 #000
 .meta .si { color: var(--verde); }
 .meta .no { color: var(--rojo); }
 .item .acciones-item { display: grid; gap: 10px; }
+.check-activo { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--verde); cursor: pointer; }
+.check-activo input { width: 18px; height: 18px; accent-color: var(--verde); cursor: pointer; }
+.item.inactivo { opacity: .55; border-style: dashed; }
+.item.inactivo .check-activo { color: var(--rojo); }
 .vacio { color: var(--gris); text-align: center; padding: 30px 0; }
 
 .error { color: var(--rojo); font-size: 12px; min-height: 1em; margin: 0; }
