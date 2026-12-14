@@ -1,0 +1,158 @@
+#!/bin/bash
+# Instala el port "- AVISOS -" de Arcades Retroal en Batocera (vídeos de YouTube con mpv + yt-dlp).
+# El port se añade al sistema "Ayuda" (junto al PDF de ayuda), no a Scripts ni a una colección propia.
+# Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
+#   bash /userdata/instalador-avisos/instalar.sh
+set -e
+
+ORIGEN="$(cd "$(dirname "$0")" && pwd)"
+NOMBRE="- AVISOS - "
+APP_DIR=/userdata/system/retroal-avisos
+BIN_DIR=/userdata/system/bin
+LANZADOR_DIR=/userdata/system/retroal-ayuda
+AYUDA=/userdata/roms/ayuda
+ES_CONFIG=/userdata/system/configs/emulationstation
+ES_API=http://127.0.0.1:1234
+
+paso() { echo; echo "==> $*"; }
+copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+
+paso "Comprobando requisitos"
+for cmd in python3 mpv; do
+  command -v "$cmd" >/dev/null 2>&1 && echo "$cmd OK" || echo "AVISO: no se encuentra '$cmd' (viene con Batocera)"
+done
+python3 -c "import pygame" 2>/dev/null && echo "pygame OK" || echo "AVISO: python3 no tiene pygame"
+
+paso "Instalando la aplicación en $APP_DIR"
+mkdir -p "$APP_DIR"
+copiar_texto "$ORIGEN/system/retroal-avisos/avisos.py" "$APP_DIR/avisos.py"
+copiar_texto "$ORIGEN/system/retroal-avisos/mpv-input.conf" "$APP_DIR/mpv-input.conf"
+chmod 755 "$APP_DIR/avisos.py"
+mkdir -p "$APP_DIR/iconos"
+cp "$ORIGEN/system/retroal-avisos/iconos/"*.png "$APP_DIR/iconos/"
+
+paso "Instalando yt-dlp y deno en $BIN_DIR (si ya existen se conservan, por si están actualizados)"
+mkdir -p "$BIN_DIR"
+for b in yt-dlp deno; do
+  if [ -x "$BIN_DIR/$b" ]; then echo "$b ya instalado"
+  else cp "$ORIGEN/system/bin/$b" "$BIN_DIR/$b"; chmod 755 "$BIN_DIR/$b"; echo "$b instalado"; fi
+done
+
+paso "Instalando el lanzador del sistema Ayuda en $LANZADOR_DIR"
+mkdir -p "$LANZADOR_DIR"
+copiar_texto "$ORIGEN/system/retroal-ayuda/lanzar.sh" "$LANZADOR_DIR/lanzar.sh"
+copiar_texto "$ORIGEN/system/retroal-ayuda/visor_pdf.py" "$LANZADOR_DIR/visor_pdf.py"
+chmod 755 "$LANZADOR_DIR/lanzar.sh" "$LANZADOR_DIR/visor_pdf.py"
+
+paso "Configurando el sistema Ayuda para que admita .sh"
+python3 - "$ES_CONFIG" "$LANZADOR_DIR/lanzar.sh" <<'PYEOF'
+import glob, os, re, shutil, sys
+es_config, lanzador = sys.argv[1:3]
+ficheros = glob.glob(os.path.join(es_config, "es-systems", "es_systems_*.cfg")) + \
+           glob.glob(os.path.join(es_config, "es_systems_*.cfg")) + \
+           ["/usr/share/emulationstation/es_systems.cfg"]
+for ruta in ficheros:
+    if not os.path.exists(ruta):
+        continue
+    with open(ruta, encoding="utf-8", newline="") as f:
+        texto = f.read()
+    m = re.search(r"<name>ayuda</name>.*?</system>", texto, re.S)
+    if not m:
+        continue
+    bloque = nuevo = m.group(0)
+    if not re.search(r"<extension>[^<]*\.sh[\s<]", nuevo):
+        nuevo = re.sub(r"(<extension>[^<]*?)\s*</extension>", r"\1 .sh</extension>", nuevo, count=1)
+    if "<command>emulatorlauncher " in nuevo:
+        nuevo = nuevo.replace("<command>emulatorlauncher ", "<command>/bin/bash " + lanzador + " ", 1)
+    # Con plataforma imageviewer EmulationStation abre los ficheros con su visor interno y no ejecuta el .sh
+    nuevo = nuevo.replace("<platform>imageviewer</platform>", "<platform>scripts</platform>", 1)
+    if nuevo == bloque:
+        print("Ya configurado:", ruta)
+        continue
+    if not os.path.exists(ruta + ".bak-ayuda"):
+        shutil.copy(ruta, ruta + ".bak-ayuda")
+    with open(ruta, "w", encoding="utf-8", newline="") as f:
+        f.write(texto.replace(bloque, nuevo, 1))
+    print("Sistema Ayuda actualizado en", ruta)
+PYEOF
+# /usr/share está en un overlay: sin guardarlo, el cambio se perdería al reiniciar Batocera
+command -v batocera-save-overlay >/dev/null 2>&1 && batocera-save-overlay >/dev/null 2>&1 && echo "Overlay guardado"
+
+paso "Instalando el port \"$NOMBRE\" en Ayuda"
+mkdir -p "$AYUDA/images"
+copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$AYUDA/${NOMBRE}.sh"
+chmod 755 "$AYUDA/${NOMBRE}.sh"
+cp "$ORIGEN/roms/ports/images/avisos.jpeg" "$ORIGEN/roms/ports/images/avisos-vertical.jpeg" "$AYUDA/images/"
+
+paso "Registrando el juego en el gamelist.xml de Ayuda"
+ES_ACTIVO=0
+curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
+# Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
+if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
+[ -f "$AYUDA/gamelist.xml" ] && cp "$AYUDA/gamelist.xml" "$AYUDA/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
+python3 - "$AYUDA/gamelist.xml" "$NOMBRE" <<'EOF'
+import os, sys
+import xml.etree.ElementTree as ET
+ruta, nombre = sys.argv[1:3]
+if os.path.exists(ruta):
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+else:
+    raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+datos = [
+    ("name", nombre),
+    ("desc", "Vídeos de avisos de Arcades Retroal. Se reproducen directamente, sin navegador."),
+    ("image", "./images/avisos.jpeg"),
+    ("thumbnail", "./images/avisos-vertical.jpeg"),
+    ("boxart", "./images/avisos-vertical.jpeg"),
+    ("developer", "Arcades Retroal"),
+    ("releasedate", "20260101T000000"),
+    ("region", "es"),
+    ("lang", "es"),
+]
+path = "./" + nombre + ".sh"
+juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
+if juego is None:
+    juego = ET.SubElement(raiz, "game")
+    ET.SubElement(juego, "path").text = path
+for etiqueta, valor in datos:
+    # No se pisa lo que ya exista (imagen personalizada, contador de partidas...)
+    if juego.find(etiqueta) is None:
+        ET.SubElement(juego, etiqueta).text = valor
+ET.indent(arbol, space="\t")
+arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+print("Juego registrado:", path)
+EOF
+
+if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
+  paso "Recargando la lista de juegos de EmulationStation"
+  curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
+fi
+
+paso "Instalación completada. Busca '${NOMBRE}' en el sistema Ayuda (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+
+# EmulationStation reescribe es_settings.cfg al cerrarse y hay que reiniciarlo para que lea el
+# sistema Ayuda modificado.
+if [ $ES_ACTIVO = 1 ]; then
+  echo
+  echo "Para aplicar los cambios hay que reiniciar EmulationStation."
+  RESP=s
+  if [ -t 0 ]; then read -r -p "¿Reiniciar EmulationStation ahora? [S/n] " RESP; fi
+  case "$RESP" in
+    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation." ;;
+    *)
+      RELEVO_DIR=/tmp/retroal-relevo.d
+      mkdir -p "$RELEVO_DIR"
+      {
+        echo '#!/bin/bash'
+      } > "$RELEVO_DIR/avisos.sh"
+      # Si este instalador corre dentro de ES, parar ES lo mata a él también: con terminal el
+      # relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.
+      if [ -t 0 ]; then
+        setsid nohup bash -c "sleep 1; killall emulationstation >/dev/null 2>&1; for i in \$(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; for f in $RELEVO_DIR/*.sh; do bash \"\$f\"; done; rm -rf $RELEVO_DIR" >/dev/null 2>&1 < /dev/null &
+        echo "EmulationStation se reiniciará en unos segundos."
+      else
+        echo "EmulationStation se reiniciará al salir del instalador."
+      fi
+      ;;
+  esac
+fi

@@ -1,0 +1,33 @@
+PORT "- AVISOS -" PARA BATOCERA (v43)
+=====================================
+Muestra la lista de avisos (vídeos de YouTube) de Arcades Retroal con miniaturas y los reproduce
+sin navegador (pygame + mpv + yt-dlp). Funciona igual que el port de Tutoriales, pero con otra lista:
+la que se gestiona en la pestaña AVISOS del gestor_batocera
+(https://codefm.synology.me/administrador_batocera/api/avisos.php).
+Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
+
+CONTENIDO
+  instalar.sh                  -> instalador (hace todo lo de abajo)
+  system\retroal-avisos\       -> avisos.py, mpv-input.conf, iconos
+  system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba)
+  system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
+  roms\ports\                  -> "- AVISOS - .sh" e images\avisos.jpeg y avisos-vertical.jpeg
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-avisos (por red a \\BATOCERA\share\).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-avisos/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-avisos/instalar.sh
+3. El instalador copia la aplicación a /userdata/system/retroal-avisos, el port y su imagen al sistema
+   Ayuda (/userdata/roms/ayuda), lo registra en su gamelist.xml (con copia .bak, sin pisar lo que ya
+   exista), prepara el sistema Ayuda para ejecutar .sh y reinicia EmulationStation. Se puede ejecutar
+   varias veces.
+4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+MANDO / TECLADO
+  Lista: D-pad/stick/ratón mover, A o clic = reproducir, B = salir, START/SELECT = recargar.
+  Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, botón R (-60 s) / botón L (+60 s), stick arriba/abajo
+         o D-pad volumen, B/SELECT = cerrar vídeo.
+
+NOTAS
+  - La caché (avisos.json y thumbs\) se crea sola en la primera ejecución.
+  - Registro de depuración: /tmp/avisos.log (se puede ignorar).
