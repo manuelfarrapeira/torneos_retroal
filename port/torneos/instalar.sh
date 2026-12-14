@@ -379,7 +379,7 @@ opcional "la colección" paso_coleccion
 rm -f "$ESTADO"
 opcional "las imágenes de la colección" paso_imagenes_tema
 
-if [ $ES_ACTIVO = 1 ]; then
+if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   paso "Recargando la lista de juegos de EmulationStation"
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi

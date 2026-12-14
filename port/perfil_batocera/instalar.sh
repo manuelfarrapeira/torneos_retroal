@@ -75,7 +75,7 @@ arbol.write(ruta, encoding="utf-8", xml_declaration=True)
 print("Juego registrado:", path)
 EOF
 
-if [ $ES_ACTIVO = 1 ]; then
+if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   paso "Recargando la lista de juegos de EmulationStation"
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi

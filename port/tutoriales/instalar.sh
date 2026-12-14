@@ -177,7 +177,7 @@ for viejo in /userdata/roms/ports /userdata/roms/scripts; do
   quitar_de_gamelist "$viejo"
 done
 
-if [ $ES_ACTIVO = 1 ]; then
+if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   paso "Recargando la lista de juegos de EmulationStation"
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
