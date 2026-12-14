@@ -22,4 +22,5 @@ Thumbs.db
 # gestor_batocera
 gestor_batocera/data/*.sqlite*
 gestor_batocera/descargas/*/*
+gestor_batocera/descargas/*.rar
 !gestor_batocera/descargas/*/.gitkeep

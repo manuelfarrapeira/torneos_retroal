@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/retro.css?v=2">
+<link rel="stylesheet" href="assets/css/retro.css?v=3">
 </head>
 <body>
 <div class="crt"></div>
@@ -36,9 +36,24 @@
     <button class="tab" role="tab" data-seccion="scripts">SCRIPTS</button>
     <button class="tab" role="tab" data-seccion="servicios">SERVICIOS</button>
     <button class="tab" role="tab" data-seccion="tutoriales">TUTORIALES</button>
+        <button class="tab" role="tab" data-seccion="toolbox">RETROAL TOOLBOX</button>
   </nav>
 
-  <section class="panel contenido">
+      <section class="panel contenido" id="panel-toolbox" hidden>
+        <div class="barra"><h2>RETROAL TOOLBOX</h2></div>
+        <p class="ayuda">Sube retroal_toolbox.rar por FTP a la carpeta descargas/ e indica aquí la versión publicada.</p>
+        <form id="form-toolbox">
+          <label>VERSION (V1, V2...)<input id="tb-version" maxlength="10" placeholder="V1" pattern="V[0-9]+" title="V seguida de un número, por ejemplo V1" required></label>
+          <p class="meta" id="tb-fichero"></p>
+          <p id="tb-error" class="error" role="alert"></p>
+          <div class="acciones">
+            <button class="boton" type="submit">GUARDAR</button>
+            <a class="boton chico" href="api/info_toolbox.php" target="_blank" rel="noopener">VER JSON</a>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel contenido" id="panel-lista">
     <div class="barra">
       <h2 id="titulo-seccion"></h2>
       <button class="boton" id="btn-nuevo" type="button">+ NUEVO</button>
@@ -75,6 +90,6 @@
 </div>
 
 <div id="aviso" class="aviso" hidden></div>
-<script src="assets/js/app.js?v=2"></script>
+<script src="assets/js/app.js?v=4"></script>
 </body>
 </html>

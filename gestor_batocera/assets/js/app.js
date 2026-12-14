@@ -4,6 +4,7 @@
     scripts: { titulo: 'SCRIPTS', carpeta: 'scripts', api: 'info_scripts.php', ayuda: 'Scripts descargables. Sube el fichero por FTP a descargas/scripts y escribe aquí su nombre.' },
     servicios: { titulo: 'SERVICIOS', carpeta: 'servicios', api: 'info_servicios.php', ayuda: 'Servicios de Batocera. Sube el fichero por FTP a descargas/servicios y escribe aquí su nombre.' },
     tutoriales: { titulo: 'TUTORIALES', carpeta: null, api: 'tutoriales.php', ayuda: 'Vídeos de YouTube que muestra el port de Tutoriales.' },
+    toolbox: { titulo: 'RETROAL TOOLBOX', api: 'info_toolbox.php' },
   };
   const $ = (id) => document.getElementById(id);
   let seccion = 'ports';
@@ -57,6 +58,9 @@
       t.classList.toggle('activa', activa);
       t.setAttribute('aria-selected', activa);
     });
+    $('panel-toolbox').hidden = seccion !== 'toolbox';
+    $('panel-lista').hidden = seccion === 'toolbox';
+    if (seccion === 'toolbox') return cargarToolbox();
     $('titulo-seccion').textContent = cfg.titulo;
     $('ayuda').textContent = cfg.ayuda;
     $('btn-json').href = 'api/' + cfg.api;
@@ -69,6 +73,31 @@
       aviso(e.message, true);
     }
   }
+
+  async function cargarToolbox() {
+    $('tb-error').textContent = '';
+    try {
+      const r = await api('api/admin.php?seccion=toolbox');
+      $('tb-version').value = r.version;
+      $('tb-fichero').innerHTML = r.existe
+        ? `FICHERO: ${esc(r.fichero)} <span class="si">[OK]</span>`
+        : 'FICHERO: retroal_toolbox.rar <span class="no">[NO EXISTE EN descargas/ - no se publica]</span>';
+    } catch (e) {
+      aviso(e.message, true);
+    }
+  }
+
+  $('form-toolbox').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('tb-error').textContent = '';
+    try {
+      await api('api/admin.php', { seccion: 'toolbox', accion: 'guardar', version: $('tb-version').value });
+      aviso('✔ GUARDADO CORRECTAMENTE');
+      cargarToolbox();
+    } catch (err) {
+      $('tb-error').textContent = err.message;
+    }
+  });
 
   function pintar() {
     const esTut = seccion === 'tutoriales';
@@ -195,8 +224,8 @@
     .then((r) => mostrar(r.autenticado, r.usuario))
     .catch(() => mostrar(false));
   // Versión: solo V mayúscula + número
-  $('f-version').addEventListener('input', e => {
+  ['f-version', 'tb-version'].forEach((id) => $(id).addEventListener('input', e => {
     const n = e.target.value.replace(/[^0-9]/g, '');
     e.target.value = e.target.value.trim() === '' ? '' : 'V' + n;
-  });
+  }));
 })();

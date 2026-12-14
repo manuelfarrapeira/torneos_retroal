@@ -10,6 +10,19 @@ $db = db();
 $b = $_SERVER['REQUEST_METHOD'] === 'POST' ? bodyJson() : [];
 $seccion = (string) ($_GET['seccion'] ?? $b['seccion'] ?? '');
 $esTutorial = $seccion === 'tutoriales';
+
+if ($seccion === 'toolbox') {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (($b['accion'] ?? '') !== 'guardar') fail('Acción no válida');
+        $version = strtoupper(trim((string) ($b['version'] ?? '')));
+        if (!preg_match('/^V[0-9]{1,8}$/', $version)) fail('La versión debe ser V seguida de un número (ej. V1)');
+        $db->prepare('INSERT INTO ajustes (clave, valor) VALUES ("toolbox_version", ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')->execute([$version]);
+        ok(['ok' => true]);
+    }
+    $ruta = rutaToolbox();
+    ok(['version' => versionToolbox($db), 'fichero' => $ruta ? basename($ruta) : '', 'existe' => $ruta !== null]);
+}
+
 if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

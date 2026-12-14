@@ -76,6 +76,10 @@ function db(): PDO {
         orden INTEGER NOT NULL DEFAULT 0,
         creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )');
+    $db->exec('CREATE TABLE IF NOT EXISTS ajustes (
+        clave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL DEFAULT ""
+    )');
     sembrar($db);
     return $db;
 }
@@ -164,6 +168,22 @@ function resolverFichero(string $seccion, string $f): ?string {
 
 function ficheroExiste(string $seccion, string $f): bool {
     return resolverFichero($seccion, $f) !== null;
+}
+
+// Retroal ToolBox: versión publicada (tabla ajustes) y rar en descargas/ (también se admite el nombre retoal_toolbox.rar).
+function versionToolbox(PDO $db): string {
+    $st = $db->prepare('SELECT valor FROM ajustes WHERE clave = "toolbox_version"');
+    $st->execute();
+    return (string) ($st->fetchColumn() ?: '');
+}
+
+function rutaToolbox(): ?string {
+    $dir = realpath(__DIR__ . '/../descargas');
+    if ($dir === false) return null;
+    foreach (['retroal_toolbox.rar', 'retoal_toolbox.rar'] as $n) {
+        if (is_file($dir . DIRECTORY_SEPARATOR . $n)) return $dir . DIRECTORY_SEPARATOR . $n;
+    }
+    return null;
 }
 
 function archivosDeSeccion(string $seccion): array {
