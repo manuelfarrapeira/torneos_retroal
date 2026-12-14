@@ -825,9 +825,13 @@ class GestorPerfiles(Gtk.Window):
         if primer:
             GLib.idle_add(primer.grab_focus)
 
-    def on_galeria_avatares(self, widget, perfil):
+    def on_galeria_avatares(self, widget, perfil, al_elegir=None):
+        # al_elegir: si se indica (creación de perfil), se llama con la ruta elegida en vez de guardar el avatar
         self.limpiar_ui()
-        self.accion_atras = lambda: self.on_elegir_perfil_para_avatar(None)
+        if al_elegir:
+            self.accion_atras = self.construir_menu
+        else:
+            self.accion_atras = lambda: self.on_elegir_perfil_para_avatar(None)
 
         lbl = Gtk.Label(label=f"Elige una imagen para '{perfil}'")
         lbl.get_style_context().add_class("titulo")
@@ -866,7 +870,10 @@ class GestorPerfiles(Gtk.Window):
             btn = Gtk.Button()
             btn.add(box_i)
             btn.get_style_context().add_class("tarjeta")
-            btn.connect("clicked", self.guardar_seleccion_avatar, perfil, ruta_img)
+            if al_elegir:
+                btn.connect("clicked", lambda w, r=ruta_img: al_elegir(r))
+            else:
+                btn.connect("clicked", self.guardar_seleccion_avatar, perfil, ruta_img)
             grid.attach(btn, idx % columnas, idx // columnas, 1, 1)
             if primer is None:
                 primer = btn
@@ -1025,10 +1032,19 @@ class GestorPerfiles(Gtk.Window):
             self.mostrar_aviso(f"El perfil '{nombre}' ya existe.")
             self.construir_menu()
             return
+        if obtener_imagenes_disponibles():
+            self.on_galeria_avatares(
+                None, nombre,
+                al_elegir=lambda r: self.crear_perfil_con_avatar(nombre, r))
+        else:
+            self.crear_perfil_con_avatar(nombre, None)
+
+    def crear_perfil_con_avatar(self, nombre, ruta_avatar):
+        ruta = os.path.join(BASE, nombre)
         log(f"Creando perfil nuevo '{nombre}'...")
         os.makedirs(os.path.join(ruta, "saves"), exist_ok=True)
         crear_gamelists_para_perfil(nombre)
-        asignar_avatar_perfil(nombre, obtener_avatar_perfil(nombre))
+        asignar_avatar_perfil(nombre, ruta_avatar or obtener_avatar_perfil(nombre))
         self.mostrar_aviso(f"Perfil '{nombre}' creado correctamente.")
         self.construir_menu()
 
