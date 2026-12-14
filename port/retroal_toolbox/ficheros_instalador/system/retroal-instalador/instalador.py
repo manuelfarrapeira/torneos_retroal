@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Instalador de Arcades Retroal para Batocera.
 
-Tiene 3 pestañas (ports, scripts y servicios) que se rellenan consultando
-https://codefm.synology.me/administrador_batocera/api/info_<pestaña>.php.
+Muestra una única lista agrupada en ports, scripts y servicios, que se rellena consultando
+https://codefm.synology.me/administrador_batocera/api/info_<tipo>.php.
 - Ports y servicios: descarga el .rar, lo descomprime y ejecuta el instalar.sh
   que lleva dentro (si falta, muestra un error).
 - Scripts: descarga el .rar, lo descomprime y copia su contenido a roms/scripts.
@@ -20,12 +20,13 @@ from urllib.parse import urlparse
 
 API_BASE = os.environ.get("RETROAL_API_BASE", "https://codefm.synology.me/administrador_batocera/api/")
 ALLOWED_HOST = urlparse(API_BASE).hostname
-# (clave, nombre en la pestaña, API, texto cuando no hay elementos)
+# (clave interna, nombre, API, texto cuando no hay elementos); en pantalla se muestran todos en una sola lista
 TABS = [
     ("ports", "PORTS", "info_ports.php", "No hay ports disponibles"),
     ("scripts", "SCRIPTS", "info_scripts.php", "No hay scripts disponibles"),
     ("servicios", "SERVICIOS", "info_servicios.php", "No hay servicios disponibles"),
 ]
+UPDATE_TAB = 1  # vista de actualización de la ToolBox (la 0 es la lista)
 SCRIPTS_DIR = os.environ.get("RETROAL_SCRIPTS_DIR", "/userdata/roms/scripts")
 BASE_DIR = os.environ.get("RETROAL_INST_DIR", "/userdata/system/retroal-instalador")
 TMP_DIR = os.path.join(BASE_DIR, "tmp")
@@ -249,7 +250,8 @@ class App:
         self.s = self.h / 1080.0
         self.fonts = {}
         self.tab = 0
-        self.lists = [{"items": [], "sel": 0, "scroll": 0.0, "status": "Consultando…"} for _ in range(len(TABS) + 1)]
+        self.main = {"items": [], "sel": 0, "scroll": 0.0, "status": "Consultando…"}  # lista única con ports, scripts y servicios
+        self.sections = [None] * len(TABS)  # (items, error) de cada tipo, o None mientras se consulta
         self.mode = "list"  # list | install
         self.log = []
         self.progress = None  # 0..1 o None
@@ -257,7 +259,7 @@ class App:
         self.busy = False
         self.started = 0.0
         self.lock = threading.Lock()
-        self.checked = [set() for _ in range(len(TABS) + 1)]  # índices marcados en cada pestaña (la última es la de actualización)
+        self.checked = set()  # índices marcados en la lista
         self.bat_ver = batocera_version()
         self.avisos = []
         self.log_off = 0  # líneas desplazadas hacia arriba en el log final
@@ -275,27 +277,51 @@ class App:
 
     @property
     def ports(self):
-        return self.lists[self.tab]["items"]
+        return self.main["items"]
 
     @property
     def sel(self):
-        return self.lists[self.tab]["sel"]
+        return self.main["sel"]
 
     @sel.setter
     def sel(self, v):
-        self.lists[self.tab]["sel"] = v
+        self.main["sel"] = v
 
     @property
     def scroll(self):
-        return self.lists[self.tab]["scroll"]
+        return self.main["scroll"]
 
     @scroll.setter
     def scroll(self, v):
-        self.lists[self.tab]["scroll"] = v
+        self.main["scroll"] = v
 
     @property
     def status(self):
-        return self.lists[self.tab]["status"]
+        return self.main["status"]
+
+    def rebuild(self):
+        """Une los tres tipos (ports, scripts, servicios) en una sola lista; cada elemento recuerda su tipo."""
+        items, errors = [], []
+        for idx, sec in enumerate(self.sections):
+            if sec is None:
+                continue
+            its, err = sec
+            if err:
+                errors.append(err)
+            items.extend(dict(p, _kind=TABS[idx][0]) for p in its)
+        loading = any(s is None for s in self.sections)
+        if items:
+            status = ""
+        elif loading:
+            status = "Consultando…"
+        elif errors:
+            status = "No se pudo consultar el servidor: %s" % errors[0]
+        else:
+            status = "No hay nada disponible"
+        self.main["items"] = items
+        self.main["status"] = status
+        self.main["sel"] = min(self.main["sel"], max(0, len(items) - 1))
+        self.checked = set()
 
     def font(self, size, bold=False):
         key = (size, bold)
@@ -402,15 +428,15 @@ class App:
     def load(self):
         def work(idx):
             try:
-                items = fetch_ports(TABS[idx][2])
-                with self.lock:
-                    self.lists[idx] = {"items": items, "sel": 0, "scroll": 0.0,
-                                       "status": "" if items else TABS[idx][3]}
-                    self.checked[idx] = set()
+                res = (fetch_ports(TABS[idx][2]), None)
             except Exception as e:
-                with self.lock:
-                    self.lists[idx] = {"items": [], "sel": 0, "scroll": 0.0,
-                                       "status": "No se pudo consultar el servidor: %s" % e}
+                res = ([], str(e))
+            with self.lock:
+                self.sections[idx] = res
+                self.rebuild()
+        with self.lock:
+            self.sections = [None] * len(TABS)
+            self.rebuild()
         for i in range(len(TABS)):
             threading.Thread(target=work, args=(i,), daemon=True).start()
 
@@ -512,19 +538,19 @@ class App:
         return 0 <= i < len(self.ports) and compatible(self.ports[i], self.bat_ver)
 
     def toggle(self, i=None):
-        if self.tab == len(TABS):
+        if self.tab == UPDATE_TAB:
             self.ask_update()
             return
         i = self.sel if i is None else i
         if not self.ports or self.busy or not self.ok_ver(i):
             return
-        marks = self.checked[self.tab]
+        marks = self.checked
         marks.symmetric_difference_update({i})
 
     def toggle_all(self):
         if not self.ports or self.busy:
             return
-        marks = self.checked[self.tab]
+        marks = self.checked
         validos = {i for i in range(len(self.ports)) if self.ok_ver(i)}
         if validos and marks >= validos:
             marks.clear()
@@ -532,19 +558,18 @@ class App:
             marks.update(validos)
 
     def start_install(self):
-        if self.tab == len(TABS):
+        if self.tab == UPDATE_TAB:
             self.ask_update()
             return
         if self.busy or not self.ports:
             return
-        marks = sorted(i for i in self.checked[self.tab] if self.ok_ver(i))
+        marks = sorted(i for i in self.checked if self.ok_ver(i))
         if not marks and self.ok_ver(self.sel):  # sin marcar nada se instala el elegido
             marks = [self.sel]
         if not marks:
             return
-        kind = TABS[self.tab][0]
-        queue = [(self.ports[i], kind) for i in marks]
-        self.checked[self.tab].clear()
+        queue = [(self.ports[i], self.ports[i]["_kind"]) for i in marks]
+        self.checked.clear()
         self.busy = True
         self.started = time.time()
         self.mode = "install"
@@ -606,8 +631,10 @@ class App:
             if not folder:
                 raise InstallError("Falta el instalar.sh en el paquete '%s'" % port["titulo"])
             self.say("Ejecutando instalar.sh…")
-            p = subprocess.Popen(["bash", os.path.join(folder, "instalar.sh")],             cwd=folder, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            # El instalar.sh no recarga ES: se recarga una sola vez al salir de la ToolBox (al_salir)
+            env = dict(os.environ, RETROAL_SIN_RECARGA="1")
+            p = subprocess.Popen(["bash", os.path.join(folder, "instalar.sh")], cwd=folder, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
             for line in p.stdout:
                 line = line.rstrip()
                 if line:
@@ -649,7 +676,7 @@ class App:
             if self.tab >= n:
                 self.tab = 0
             self.draw_tabs()
-            if self.tab == len(TABS):
+            if self.tab == UPDATE_TAB:
                 self.draw_update()
             else:
                 self.draw_list()
@@ -663,7 +690,7 @@ class App:
     def n_tabs(self):
         """Las pestañas de TABS y, al final, la de actualización cuando hay una versión nueva."""
         with self.lock:
-            return len(TABS) + (1 if self.update else 0)
+            return 1 + (1 if self.update else 0)
 
     def ask_update(self):
         if self.update and not self.busy:
@@ -751,60 +778,73 @@ class App:
         f = self.font(30, True)
         margin = int(120 * s)
         gap = int(16 * s)
-        names = [t[1] for t in TABS]
-        if self.n_tabs() > len(TABS):
-            names.append("⬆ ACTUALIZAR")
-        tw = (self.w - 2 * margin - (len(names) - 1) * gap) // len(names)
         self.tab_rects = []
-        for i, name in enumerate(names):
-            r = pg.Rect(margin + i * (tw + gap), int(95 * s), tw, int(54 * s))
+        if self.n_tabs() < 2:
+            return
+        # En la lista solo se ofrece la actualización; en la vista de actualización, también volver a la lista
+        names = [(UPDATE_TAB, "⬆ ACTUALIZAR")] if self.tab == 0 else [(0, "◄ VOLVER"), (UPDATE_TAB, "⬆ ACTUALIZAR")]
+        tw = (self.w - 2 * margin - (len(names) - 1) * gap) // len(names)
+        for k, (i, name) in enumerate(names):
+            r = pg.Rect(margin + k * (tw + gap), int(95 * s), tw, int(54 * s))
             act = i == self.tab
             fill = MAGENTA if act else PANEL
-            if i == len(TABS) and int(time.time() * 2) % 2 == 0:
+            if i == UPDATE_TAB and int(time.time() * 2) % 2 == 0:
                 fill = MAGENTA if act else (150, 20, 120)  # parpadea para llamar la atención
             self.neon_rect(r, fill, YELLOW if act else PANEL_BORDER)
             txt = f.render(("► " if act else "") + name, True, TEXT if act else MUTED)
             scr.blit(txt, (r.centerx - txt.get_width() // 2, r.centery - txt.get_height() // 2))
             self.tab_rects.append((r, i))
 
+    def status_label(self, p, reg):
+        """Texto y color del estado de un elemento (no compatible, instalado, actualizable o su versión)."""
+        if not compatible(p, self.bat_ver):
+            return "✘ NO COMPATIBLE · " + rango_batocera(p), ERR
+        st, have = install_status(p["_kind"], p, reg)
+        ver = (p.get("version") or "").strip()
+        if st == "ok":
+            return "✔ INSTALADO" + (" " + have if have else ""), OK
+        if st:
+            return "⬆ ACTUALIZAR %s → %s" % (have or "?", ver), WARN
+        return ver, MUTED
+
     def draw_list(self):
         pg, s, scr = self.pg, self.s, self.screen
-        top, bottom = int(175 * s), self.h - int(90 * s)
+        top, bottom = int((162 if self.n_tabs() > 1 else 100) * s), self.h - int(90 * s)
         margin = int(120 * s)
         width = self.w - 2 * margin
         self.rects = []
         with self.lock:
             ports, status = list(self.ports), self.status
-        reg, kind = load_registry(), TABS[self.tab][0]
+        reg = load_registry()
         if not ports:
             txt = self.font(34).render(status, True, ERR if "No se pudo" in status else MUTED)
             scr.blit(txt, ((self.w - txt.get_width()) // 2, self.h // 2))
-        tf, bf = self.font(38, True), self.font(26)
-        cards, y = [], 0
-        for p in ports:
-            lines = self.wrap(bf, p.get("resumen", ""), width - int(120 * s))
-            hh = int(40 * s) + tf.get_linesize() + len(lines) * bf.get_linesize()
-            cards.append((y, hh, lines))
-            y += hh + int(20 * s)
+        tf, bf = self.font(32, True), self.font(26)
+        sf = self.font(26, True)
+        box = int(36 * s)
+        gap = int(24 * s)
+        left_w = int(width * 0.40)  # columna de títulos; a su derecha, la descripción del elegido
+        row_h, row_gap = int(66 * s), int(10 * s)
+        title_w = left_w - int(30 * s) - box - int(20 * s) - int(16 * s)
+        view = bottom - top
         if ports:
             self.sel = min(self.sel, len(ports) - 1)
-            cy, ch, _ = cards[self.sel]
-            view = bottom - top
+            cy = self.sel * (row_h + row_gap)
             if cy < self.scroll:
                 self.scroll = cy
-            elif cy + ch > self.scroll + view:
-                self.scroll = cy + ch - view
+            elif cy + row_h > self.scroll + view:
+                self.scroll = cy + row_h - view
         scr.set_clip(pg.Rect(0, top, self.w, bottom - top))
-        for i, (cy, ch, lines) in enumerate(cards):
-            r = pg.Rect(margin, top + cy - int(self.scroll), width, ch)
+        for i, p in enumerate(ports):
+            r = pg.Rect(margin, top + i * (row_h + row_gap) - int(self.scroll), left_w, row_h)
+            if r.bottom < top or r.top > bottom:
+                continue
             sel = i == self.sel
-            incomp = not compatible(ports[i], self.bat_ver)
+            incomp = not compatible(p, self.bat_ver)
             self.neon_rect(r, (60, 10, 28) if incomp else PANEL, ERR if incomp else (ACCENT if sel else PANEL_BORDER),
                            5 if sel else 2)
-            x, yy = r.x + int(30 * s), r.y + int(20 * s)
-            box = int(40 * s)
-            cb = pg.Rect(x, yy + (tf.get_linesize() - box) // 2, box, box)
-            marcado = i in self.checked[self.tab]
+            cb = pg.Rect(r.x + int(30 * s), r.centery - box // 2, box, box)
+            marcado = i in self.checked
             pg.draw.rect(scr, BG, cb)
             pg.draw.rect(scr, ERR if incomp else (OK if marcado else PANEL_BORDER), cb, width=max(2, int(3 * s)))
             if incomp:
@@ -813,28 +853,33 @@ class App:
             elif marcado:
                 pg.draw.lines(scr, OK, False, [(cb.x + box * 0.2, cb.y + box * 0.55), (cb.x + box * 0.42, cb.y + box * 0.78),
                                               (cb.x + box * 0.82, cb.y + box * 0.25)], max(3, int(5 * s)))
-            x += box + int(24 * s)
-            scr.blit(tf.render(ports[i]["titulo"], True, ERR if incomp else (YELLOW if sel else TEXT)), (x, yy))
-            st, have = install_status(kind, ports[i], reg)
-            if incomp:
-                bt = self.font(26, True).render("✘ NO COMPATIBLE · " + rango_batocera(ports[i]), True, ERR)
-                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
-            elif st:
-                ver = (ports[i].get("version") or "").strip()
-                label = "✔ INSTALADO" + (" " + have if have else "") if st == "ok" else \
-                        "⬆ ACTUALIZAR %s → %s" % (have or "?", ver)
-                bt = self.font(26, True).render(label, True, OK if st == "ok" else WARN)
-                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
-            elif (ports[i].get("version") or "").strip():
-                bt = self.font(26).render(ports[i]["version"].strip(), True, MUTED)
-                scr.blit(bt, (r.right - bt.get_width() - int(30 * s), yy + int(6 * s)))
-            yy += tf.get_linesize()
-            for ln in lines:
-                scr.blit(bf.render(ln, True, TEXT), (x, yy))
-                yy += bf.get_linesize()
+            title = p["titulo"]
+            while len(title) > 1 and tf.size(title)[0] > title_w:
+                title = title[:-2].rstrip() + "…"
+            tt = tf.render(title, True, ERR if incomp else (YELLOW if sel else TEXT))
+            scr.blit(tt, (cb.right + int(20 * s), r.centery - tt.get_height() // 2))
             self.rects.append((r, i))
         scr.set_clip(None)
-        n = len([i for i in self.checked[self.tab] if i < len(ports)])
+        if ports:
+            p = ports[self.sel]
+            d = pg.Rect(margin + left_w + gap, top, width - left_w - gap, view)
+            self.neon_rect(d, PANEL, ACCENT)
+            x, yy = d.x + int(30 * s), d.y + int(24 * s)
+            inner = d.width - int(60 * s)
+            for ln in self.wrap(self.font(38, True), p["titulo"], inner):
+                scr.blit(self.font(38, True).render(ln, True, YELLOW), (x, yy))
+                yy += self.font(38, True).get_linesize()
+            slabel, scol = self.status_label(p, reg)
+            if slabel:
+                scr.blit(sf.render(slabel, True, scol), (x, yy + int(6 * s)))
+                yy += sf.get_linesize() + int(6 * s)
+            yy += int(20 * s)
+            for ln in self.wrap(bf, p.get("resumen", ""), inner):
+                if yy + bf.get_linesize() > d.bottom - int(10 * s):
+                    break
+                scr.blit(bf.render(ln, True, TEXT), (x, yy))
+                yy += bf.get_linesize()
+        n = len([i for i in self.checked if i < len(ports)])
         if ports:
             label = "INSTALAR (%d)" % n if n else "INSTALAR"
             bt = self.font(30, True).render(label, True, TEXT)
@@ -845,9 +890,10 @@ class App:
             self.install_btn = br
         else:
             self.install_btn = None
-        self.draw_hints([("leftright", "Pestaña"), ("updown", "Elegir"), ("b", "Marcar"), ("x", "Todos"),
-                         ("start", "Instalar"), ("a", "Salir")],
-                        margin, self.h - int(70 * s), self.font(26))
+        hints = [("updown", "Elegir"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"), ("a", "Salir")]
+        if self.n_tabs() > 1:
+            hints.insert(0, ("leftright", "Pestaña"))
+        self.draw_hints(hints, margin, self.h - int(70 * s), self.font(26))
 
     @staticmethod
     def wrap_line(f, texto, ancho):
@@ -1066,7 +1112,7 @@ def main():
                         app.toggle(i)
                 if app.install_btn and app.install_btn.collidepoint(e.pos):
                     app.start_install()
-                if app.update_btn and app.tab == len(TABS) and app.update_btn.collidepoint(e.pos):
+                if app.update_btn and app.tab == UPDATE_TAB and app.update_btn.collidepoint(e.pos):
                     app.ask_update()
         app.draw()
         pygame.display.flip()
