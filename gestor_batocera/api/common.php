@@ -76,6 +76,14 @@ function db(): PDO {
         orden INTEGER NOT NULL DEFAULT 0,
         creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )');
+    $db->exec('CREATE TABLE IF NOT EXISTS avisos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        enlace TEXT NOT NULL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        activo INTEGER NOT NULL DEFAULT 1,
+        creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )');
     $db->exec('CREATE TABLE IF NOT EXISTS ajustes (
         clave TEXT PRIMARY KEY,
         valor TEXT NOT NULL DEFAULT ""

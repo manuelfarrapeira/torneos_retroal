@@ -1,6 +1,6 @@
 <?php
-// CRUD de ports, scripts, servicios y tutoriales (requiere sesión).
-//   GET  admin.php?seccion=<ports|scripts|servicios|tutoriales>      -> lista
+// CRUD de ports, scripts, servicios, tutoriales y avisos (requiere sesión).
+//   GET  admin.php?seccion=<ports|scripts|servicios|tutoriales|avisos>  -> lista
 //   POST admin.php {seccion, accion: "guardar", id?, ...campos}       -> crea o edita
 //   POST admin.php {seccion, accion: "borrar", id}                    -> elimina el registro (no el fichero)
 require __DIR__ . '/common.php';
@@ -9,7 +9,8 @@ requerirLogin();
 $db = db();
 $b = $_SERVER['REQUEST_METHOD'] === 'POST' ? bodyJson() : [];
 $seccion = (string) ($_GET['seccion'] ?? $b['seccion'] ?? '');
-$esTutorial = $seccion === 'tutoriales';
+// tutoriales y avisos comparten lógica: solo título + enlace de YouTube, cada uno en su tabla
+$esTutorial = in_array($seccion, ['tutoriales', 'avisos'], true);
 
 if ($seccion === 'toolbox') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -31,7 +32,7 @@ if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no vál
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($esTutorial) {
-        $filas = $db->query('SELECT id, titulo, enlace, orden, activo FROM tutoriales ORDER BY orden, id')->fetchAll();
+        $filas = $db->query("SELECT id, titulo, enlace, orden, activo FROM $seccion ORDER BY orden, id")->fetchAll();
         ok(['items' => $filas]);
     }
     $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden, activo FROM elementos WHERE seccion = ? ORDER BY orden, id');
@@ -45,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Método no permitido', 405);
 
 $accion = $b['accion'] ?? '';
 $id = (int) ($b['id'] ?? 0);
-$tabla = $esTutorial ? 'tutoriales' : 'elementos';
+$tabla = $esTutorial ? $seccion : 'elementos';
 $extra = $esTutorial ? '' : ' AND seccion = ' . $db->quote($seccion);
 
 if ($accion === 'borrar') {
@@ -72,9 +73,9 @@ if ($esTutorial) {
     }
     $campos = [$titulo, $enlace, $orden];
     if ($id) {
-        $db->prepare('UPDATE tutoriales SET titulo = ?, enlace = ?, orden = ? WHERE id = ?')->execute([...$campos, $id]);
+        $db->prepare("UPDATE $tabla SET titulo = ?, enlace = ?, orden = ? WHERE id = ?")->execute([...$campos, $id]);
     } else {
-        $db->prepare('INSERT INTO tutoriales (titulo, enlace, orden) VALUES (?, ?, ?)')->execute($campos);
+        $db->prepare("INSERT INTO $tabla (titulo, enlace, orden) VALUES (?, ?, ?)")->execute($campos);
         $id = (int) $db->lastInsertId();
     }
     ok(['ok' => true, 'id' => $id]);

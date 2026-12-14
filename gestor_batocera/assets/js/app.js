@@ -4,8 +4,11 @@
     scripts: { titulo: 'SCRIPTS', carpeta: 'scripts', api: 'info_scripts.php', ayuda: 'Scripts descargables. Sube el fichero por FTP a descargas/scripts y escribe aquí su nombre.' },
     servicios: { titulo: 'SERVICIOS', carpeta: 'servicios', api: 'info_servicios.php', ayuda: 'Servicios de Batocera. Sube el fichero por FTP a descargas/servicios y escribe aquí su nombre.' },
     tutoriales: { titulo: 'TUTORIALES', carpeta: null, api: 'tutoriales.php', ayuda: 'Vídeos de YouTube que muestra el port de Tutoriales.' },
+    avisos: { titulo: 'AVISOS', carpeta: null, api: 'avisos.php', ayuda: 'Vídeos de YouTube con avisos (título y enlace), con la misma lógica que los tutoriales.' },
     toolbox: { titulo: 'RETROAL TOOLBOX', api: 'info_toolbox.php' },
   };
+  // Secciones que son solo título + enlace de YouTube (tablas tutoriales y avisos)
+  const esVideo = (s) => s === 'tutoriales' || s === 'avisos';
   const $ = (id) => document.getElementById(id);
   let seccion = 'ports';
   let items = [];
@@ -111,7 +114,7 @@
   });
 
   function pintar() {
-    const esTut = seccion === 'tutoriales';
+    const esTut = esVideo(seccion);
     $('lista').classList.toggle('dos-col', esTut);
     if (!items.length) {
       $('lista').innerHTML = '<p class="vacio">NO HAY ELEMENTOS - PULSA + NUEVO</p>';
@@ -137,7 +140,7 @@
   }
 
   function abrirForm(it) {
-    const esTut = seccion === 'tutoriales';
+    const esTut = esVideo(seccion);
     $('modal-titulo').textContent = (it ? 'EDITAR ' : 'NUEVO ') + SECCIONES[seccion].titulo.replace(/S$/, '');
     $('f-id').value = it ? it.id : '';
     $('f-titulo').value = it ? it.titulo : '';
@@ -226,7 +229,7 @@
       titulo: $('f-titulo').value,
       orden: Number($('f-orden').value) || 0,
     };
-    if (seccion === 'tutoriales') {
+    if (esVideo(seccion)) {
       datos.enlace = $('f-enlace').value;
     } else {
       datos.resumen = $('f-resumen').value;
