@@ -38,7 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden, activo FROM elementos WHERE seccion = ? ORDER BY orden, id');
     $st->execute([$seccion]);
     $filas = $st->fetchAll();
-    foreach ($filas as &$f) $f['existe'] = ficheroExiste($seccion, $f['fichero']);
+    foreach ($filas as &$f) {
+        $f['existe'] = ficheroExiste($seccion, $f['fichero']);
+        $f['resumen_vista'] = resumenParaVista($f['resumen']);
+    }
     ok(['items' => $filas, 'archivos' => archivosDeSeccion($seccion)]);
 }
 
@@ -57,6 +60,7 @@ if ($accion === 'activar') {
     $db->prepare("UPDATE $tabla SET activo = ? WHERE id = ?$extra")->execute([empty($b['activo']) ? 0 : 1, $id]);
     ok(['ok' => true]);
 }
+if ($accion === 'previsualizar') ok(['html' => resumenParaVista((string) ($b['resumen'] ?? ''))]);
 if ($accion !== 'guardar') fail('Acción no válida');
 
 $titulo = trim((string) ($b['titulo'] ?? ''));
@@ -82,6 +86,7 @@ if ($esTutorial) {
 }
 
 $resumen = trim((string) ($b['resumen'] ?? ''));
+if (esHtml($resumen)) $resumen = sanitizarHtml($resumen);
 $fichero = trim((string) ($b['fichero'] ?? ''));
 $version = strtoupper(trim((string) ($b['version'] ?? '')));
 if ($version !== '' && !preg_match('/^V[0-9]{1,8}$/', $version)) fail('La versión debe ser V seguida de un número (ej. V1)');
@@ -91,7 +96,7 @@ foreach ([$desde, $hasta] as $v) {
     if ($v !== '' && !preg_match('/^[0-9]{1,3}$/', $v)) fail('Las versiones de Batocera deben ser un número (ej. 41)');
 }
 if ($desde !== '' && $hasta !== '' && (int) $desde > (int) $hasta) fail('"Desde" no puede ser mayor que "Hasta"');
-if (mb_strlen($resumen) > 3000) fail('El resumen es demasiado largo (máx. 3000 caracteres)');
+if (mb_strlen($resumen) > 6000) fail('El resumen es demasiado largo (máx. 6000 caracteres)');
 if ($fichero === '') fail('El nombre del fichero es obligatorio');
 if (!ficheroSeguro($fichero)) fail('Nombre de fichero no válido (sin rutas ni caracteres raros)');
 if (!ficheroExiste($seccion, $fichero)) fail("El fichero '$fichero' no existe en descargas/$seccion (súbelo antes por FTP)");

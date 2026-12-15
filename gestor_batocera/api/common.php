@@ -5,6 +5,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('X-Content-Type-Options: nosniff');
 
+require_once __DIR__ . '/html.php';
+
 const SECCIONES = ['ports', 'scripts', 'servicios'];
 
 // Cualquier fallo de PHP se devuelve como JSON para que el frontend pueda mostrarlo.

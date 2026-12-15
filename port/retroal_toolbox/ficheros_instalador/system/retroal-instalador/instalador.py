@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import urllib.request
+from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 API_BASE = os.environ.get("RETROAL_API_BASE", "https://codefm.synology.me/administrador_batocera/api/")
@@ -52,6 +53,202 @@ WARN = (255, 190, 30)
 
 FONT_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono.ttf", "C:/Windows/Fonts/consola.ttf"]
 FONT_BOLD_PATHS = ["/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf", "C:/Windows/Fonts/consolab.ttf"]
+
+
+COLORES_CSS = {
+    "red": (255, 70, 90), "green": (60, 255, 130), "lime": (60, 255, 130), "blue": (90, 140, 255),
+    "yellow": (255, 230, 0), "orange": (255, 160, 30), "cyan": (0, 240, 255), "aqua": (0, 240, 255),
+    "magenta": (255, 40, 200), "fuchsia": (255, 40, 200), "pink": (255, 130, 200), "purple": (190, 110, 255),
+    "white": (255, 255, 255), "gray": (160, 150, 210), "grey": (160, 150, 210), "silver": (200, 200, 220),
+    "gold": (255, 200, 30), "teal": (0, 200, 190), "black": (0, 0, 0),
+}
+
+
+def color_css(valor):
+    """Color CSS (#rgb, #rrggbb, rgb(r,g,b) o nombre) -> (r, g, b) o None."""
+    v = (valor or "").strip().lower()
+    if v in COLORES_CSS:
+        return COLORES_CSS[v]
+    m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", v)
+    if m:
+        h = m.group(1)
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    m = re.fullmatch(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", v)
+    if m:
+        return tuple(min(255, int(g)) for g in m.groups())
+    return None
+
+
+class _ParserHtml(HTMLParser):
+    """Convierte el HTML sencillo de las descripciones en bloques: {tipo, nivel, etiqueta, trozos}.
+    Cada trozo es (texto, negrita, cursiva, subrayado, color) o "\\n" para un salto de línea."""
+    BLOQUES = {"p", "div", "h1", "h2", "h3", "h4", "li"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.bloques, self.actual, self.estilos, self.listas = [], None, [(False, False, False, None)], []
+
+    def _nuevo(self, tipo, etiqueta=""):
+        self._cerrar()
+        self.actual = {"tipo": tipo, "nivel": max(0, len(self.listas) - (1 if tipo == "li" else 0)),
+                       "etiqueta": etiqueta, "trozos": []}
+
+    def _cerrar(self):
+        a, self.actual = self.actual, None
+        if a and (a["trozos"] or a["tipo"] == "li"):
+            self.bloques.append(a)
+
+    def _trozos(self):
+        if self.actual is None:
+            self._nuevo("p")
+        return self.actual["trozos"]
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("ul", "ol"):
+            self._cerrar()
+            self.listas.append([tag, 0])
+        elif tag == "li":
+            etiqueta = "•"
+            if self.listas:
+                self.listas[-1][1] += 1
+                if self.listas[-1][0] == "ol":
+                    etiqueta = "%d." % self.listas[-1][1]
+            self._nuevo("li", etiqueta)
+        elif tag in self.BLOQUES:
+            self._nuevo(tag)
+        elif tag == "br":
+            self._trozos().append("\n")
+        elif tag == "hr":
+            self._cerrar()
+            self.bloques.append({"tipo": "hr", "nivel": 0, "etiqueta": "", "trozos": []})
+        elif tag in ("b", "strong", "i", "em", "u", "span", "font"):
+            n, i, u, c = self.estilos[-1]
+            if tag in ("b", "strong"):
+                n = True
+            elif tag in ("i", "em"):
+                i = True
+            elif tag == "u":
+                u = True
+            elif tag in ("span", "font"):
+                css = a.get("style") or ""
+                m = re.search(r"(?:^|;)\s*color\s*:\s*([^;]+)", css, re.I)
+                cc = color_css(m.group(1)) if m else color_css(a.get("color"))
+                c = cc or c
+            self.estilos.append((n, i, u, c))
+
+    def handle_endtag(self, tag):
+        if tag in ("b", "strong", "i", "em", "u", "span", "font"):
+            if len(self.estilos) > 1:
+                self.estilos.pop()
+        elif tag in ("ul", "ol"):
+            self._cerrar()
+            if self.listas:
+                self.listas.pop()
+        elif tag in self.BLOQUES:
+            self._cerrar()
+
+    def handle_data(self, data):
+        t = re.sub(r"\s+", " ", data)
+        if t.strip() or (t and self.actual and self.actual["trozos"]):
+            n, i, u, c = self.estilos[-1]
+            self._trozos().append((t, n, i, u, c))
+
+
+def bloques_html(texto):
+    """Bloques de una descripción: HTML sencillo o, si no tiene etiquetas, texto plano (una línea = un párrafo)."""
+    texto = (texto or "").strip()
+    if not re.search(r"<\s*/?\s*[a-zA-Z][^>]*>", texto):
+        out = []
+        for ln in texto.replace("\r", "").split("\n"):
+            out.append({"tipo": "p", "nivel": 0, "etiqueta": "", "trozos": [(ln, False, False, False, None)] if ln.strip() else []})
+        return out
+    p = _ParserHtml()
+    p.feed(texto)
+    p.close()
+    p._cerrar()
+    return p.bloques
+
+
+# Estilo de cada tipo de bloque: (tamaño, negrita, color, espacio antes, espacio después) en unidades de pantalla de 1080p
+ESTILO_BLOQUE = {
+    "h1": (31, True, YELLOW, 12, 6), "h2": (26, True, ACCENT, 10, 5), "h3": (23, True, MAGENTA, 8, 4),
+    "h4": (21, True, MAGENTA, 6, 3), "p": (21, False, TEXT, 0, 6), "div": (21, False, TEXT, 0, 6),
+    "li": (21, False, TEXT, 0, 3), "hr": (21, False, TEXT, 6, 8),
+}
+
+
+def maquetar_html(bloques, ancho, fuente, s):
+    """Coloca los bloques en líneas. `fuente(tamaño, negrita, cursiva, subrayado)` devuelve una pygame Font.
+    Devuelve (operaciones, alto): ("t", x, y, texto, fuente, color) y ("hr", y, x1, x2) relativos a la esquina superior."""
+    ops, y, primero = [], 0, True
+    for b in bloques:
+        tam, negrita_b, color_b, antes, despues = ESTILO_BLOQUE.get(b["tipo"], ESTILO_BLOQUE["p"])
+        if b["tipo"] == "hr":
+            y += 0 if primero else int(antes * s)
+            ops.append(("hr", y + int(2 * s), 0, ancho))
+            y += int((despues + 4) * s)
+            primero = False
+            continue
+        sangria = int(b["nivel"] * 34 * s) + (int(46 * s) if b["tipo"] == "li" else 0)
+        fb = fuente(tam, negrita_b, False, False)
+        if not b["trozos"] and b["tipo"] != "li":
+            y += fb.get_linesize() // 2  # línea vacía del texto plano
+            continue
+        if not primero:
+            y += int(antes * s)
+        primero = False
+        if b["tipo"] == "li":
+            etq = fuente(tam, True, False, False)
+            ops.append(("t", sangria - int(46 * s), y, b["etiqueta"], etq, ACCENT))
+        limite = max(40, ancho - sangria)
+        x, linea, alto = 0, [], fb.get_linesize()
+        pendiente = False
+
+        def volcar():
+            nonlocal y, x, linea, alto
+            for (px, texto, f, c) in linea:
+                ops.append(("t", sangria + px, y, texto, f, c))
+            y += alto
+            x, linea, alto = 0, [], fb.get_linesize()
+
+        for tr in b["trozos"]:
+            if tr == "\n":
+                volcar()
+                pendiente = False
+                continue
+            texto, neg, cur, sub, col = tr
+            f = fuente(tam, negrita_b or neg, cur, sub)
+            c = col or color_b
+            for tok in re.findall(r"\s+|\S+", texto):
+                if tok.isspace():
+                    pendiente = bool(linea)
+                    continue
+                esp = f.size(" ")[0] if (pendiente and linea) else 0
+                w = f.size(tok)[0]
+                if linea and x + esp + w > limite:
+                    volcar()
+                    esp = 0
+                x += esp
+                while w > limite:  # palabra más larga que la línea
+                    n = len(tok)
+                    while n > 1 and f.size(tok[:n])[0] > limite:
+                        n -= 1
+                    linea.append((x, tok[:n], f, c))
+                    alto = max(alto, f.get_linesize())
+                    volcar()
+                    tok = tok[n:]
+                    w = f.size(tok)[0]
+                linea.append((x, tok, f, c))
+                alto = max(alto, f.get_linesize())
+                x += w
+                pendiente = False
+        if linea or b["tipo"] == "li":
+            volcar()
+        y += int(despues * s)
+    return ops, max(0, y)
 
 
 class InstallError(Exception):
@@ -277,6 +474,9 @@ class App:
         self.started = 0.0
         self.lock = threading.Lock()
         self.checked = set()  # índices marcados en la lista
+        self.desc_scroll = 0  # píxeles desplazados en la descripción del elemento elegido
+        self._desc_cache = {}
+        self._desc_id = None
         self.bat_ver = batocera_version()
         self.bat_txt = batocera_etiqueta()
         self.avisos = []
@@ -345,6 +545,19 @@ class App:
             paths = FONT_BOLD_PATHS if bold else FONT_PATHS
             path = next((p for p in paths if os.path.exists(p)), None)
             self.fonts[key] = self.pg.font.Font(path, max(8, int(size * self.s)))
+        return self.fonts[key]
+
+    def font_estilo(self, size, bold=False, italic=False, underline=False):
+        if not (italic or underline):
+            return self.font(size, bold)
+        key = (size, bold, italic, underline)
+        if key not in self.fonts:
+            paths = FONT_BOLD_PATHS if bold else FONT_PATHS
+            path = next((p for p in paths if os.path.exists(p)), None)
+            f = self.pg.font.Font(path, max(8, int(size * self.s)))
+            f.set_italic(italic)
+            f.set_underline(underline)
+            self.fonts[key] = f
         return self.fonts[key]
 
     def icon(self, name, size):
@@ -848,11 +1061,7 @@ class App:
                 scr.blit(sf.render(slabel, True, scol), (x, yy + int(6 * s)))
                 yy += sf.get_linesize() + int(6 * s)
             yy += int(20 * s)
-            for ln in self.wrap(bf, p.get("resumen", ""), inner):
-                if yy + bf.get_linesize() > d.bottom - int(10 * s):
-                    break
-                scr.blit(bf.render(ln, True, TEXT), (x, yy))
-                yy += bf.get_linesize()
+            self.draw_descripcion(d, x, yy, inner, p, bf)
         n = len([i for i in self.checked if i < len(ports)])
         if ports or upd:
             label = "ACTUALIZAR" if self.sel < 0 else ("INSTALAR (%d)" % n if n else "INSTALAR")
@@ -865,7 +1074,7 @@ class App:
             self.install_btn = br
         else:
             self.install_btn = None
-        hints = [("updown", "Elegir"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"), ("a", "Salir")]
+        hints = [("updown", "Elegir"), ("leftright", "Leer"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"), ("a", "Salir")]
         self.draw_hints(hints, margin, self.h - int(70 * s), self.font(26))
 
     @staticmethod
@@ -895,6 +1104,43 @@ class App:
         if actual:
             partes.append(actual)
         return partes
+
+    def scroll_desc(self, d):
+        """Desplaza la descripción del elemento elegido (d > 0 baja)."""
+        self.desc_scroll = max(0, self.desc_scroll + d * int(90 * self.s))
+
+    def draw_descripcion(self, d, x, y, ancho, p, bf):
+        """Pinta la descripción (HTML sencillo o texto plano) en el hueco que queda del panel, con scroll."""
+        pg, s, scr = self.pg, self.s, self.screen
+        texto = p.get("resumen_html") or p.get("resumen") or ""
+        clave = (texto, ancho)
+        if self._desc_cache.get("clave") != clave:
+            ops, alto = maquetar_html(bloques_html(texto), ancho, self.font_estilo, s)
+            self._desc_cache = {"clave": clave, "ops": ops, "alto": alto}
+        ops, alto = self._desc_cache["ops"], self._desc_cache["alto"]
+        area = pg.Rect(x, y, ancho, max(0, d.bottom - int(14 * s) - y))
+        if self._desc_id != (p.get("titulo"), texto):
+            self._desc_id, self.desc_scroll = (p.get("titulo"), texto), 0
+        self.desc_scroll = max(0, min(self.desc_scroll, max(0, alto - area.height)))
+        scr.set_clip(area)
+        for op in ops:
+            if op[0] == "t":
+                _, ox, oy, t, f, c = op
+                py = area.y + oy - self.desc_scroll
+                if py + f.get_linesize() >= area.y and py <= area.bottom:
+                    scr.blit(f.render(t, True, c), (area.x + ox, py))
+            else:
+                _, oy, x1, x2 = op
+                py = area.y + oy - self.desc_scroll
+                pg.draw.line(scr, PANEL_BORDER, (area.x + x1, py), (area.x + x2, py), max(2, int(2 * s)))
+        scr.set_clip(None)
+        if alto > area.height:
+            # Barra de posición a la derecha del panel
+            pista = pg.Rect(d.right - int(14 * s), area.y, max(4, int(6 * s)), area.height)
+            pg.draw.rect(scr, PANEL_BORDER, pista)
+            h = max(int(30 * s), int(area.height * area.height / alto))
+            top = pista.y + int((area.height - h) * self.desc_scroll / max(1, alto - area.height))
+            pg.draw.rect(scr, ACCENT, (pista.x, top, pista.width, h))
 
     def draw_install(self):
         pg, s, scr = self.pg, self.s, self.screen
@@ -1037,11 +1283,19 @@ def main():
                     app.toggle()
                 elif e.key == pygame.K_a:
                     app.toggle_all()
+                elif e.key in (pygame.K_RIGHT, pygame.K_PAGEDOWN):
+                    app.scroll_desc(1)
+                elif e.key in (pygame.K_LEFT, pygame.K_PAGEUP):
+                    app.scroll_desc(-1)
                 elif e.key == pygame.K_F5:
                     app.load()
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[1]:
                     app.move(-e.value[1])
+                elif e.value[0]:
+                    app.scroll_desc(e.value[0])
+            elif e.type == pygame.MOUSEWHEEL:
+                app.scroll_desc(-e.y)
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
                     running = False
@@ -1058,6 +1312,9 @@ def main():
                 if e.axis == 1 and abs(e.value) > 0.7 and now - last_axis > 0.25:
                     last_axis = now
                     app.move(1 if e.value > 0 else -1)
+                elif e.axis == 0 and abs(e.value) > 0.7 and now - last_axis > 0.12:
+                    last_axis = now
+                    app.scroll_desc(1 if e.value > 0 else -1)
             elif e.type == pygame.MOUSEMOTION:
                 for r, i in app.rects:
                     if r.collidepoint(e.pos):

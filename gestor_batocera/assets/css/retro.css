@@ -121,6 +121,16 @@ h2 { margin: 0; font-size: 17px; color: var(--cian); text-shadow: 2px 2px 0 #000
 .meta { font-size: 11px; color: var(--gris); word-break: break-all; }
 .meta .si { color: var(--verde); }
 .meta .no { color: var(--rojo); }
+.resumen-html { font-size: 11px; line-height: 1.9; color: var(--texto); margin: 0 0 8px; }
+.resumen-html h1, .resumen-html h2, .resumen-html h3, .resumen-html h4 { color: var(--cian); margin: 10px 0 6px; line-height: 1.5; }
+.resumen-html h1 { font-size: 16px; } .resumen-html h2 { font-size: 14px; } .resumen-html h3, .resumen-html h4 { font-size: 12px; }
+.resumen-html p, .resumen-html div { margin: 0 0 6px; }
+.resumen-html ul, .resumen-html ol { margin: 4px 0 8px; padding-left: 22px; }
+.resumen-html hr { border: 0; border-top: 1px solid var(--borde); margin: 8px 0; }
+.vista-previa { border: 2px dashed var(--borde); padding: 10px; min-height: 40px; max-height: 220px; overflow: auto; }
+.barra-html { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.barra-html .boton.chico { margin-left: 0; }
+.barra-html input[type=color] { width: 40px; height: 32px; padding: 0; border: 2px solid var(--borde); background: none; }
 .item .acciones-item { display: grid; gap: 10px; }
 .check-activo { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--verde); cursor: pointer; }
 .check-activo input { width: 18px; height: 18px; accent-color: var(--verde); cursor: pointer; }
@@ -131,7 +141,7 @@ h2 { margin: 0; font-size: 17px; color: var(--cian); text-shadow: 2px 2px 0 #000
 .error { color: var(--rojo); font-size: 12px; min-height: 1em; margin: 0; }
 
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 10, .85); display: grid; place-items: center; padding: 16px; overflow: auto; }
-.modal-caja { width: min(900px, 100%); display: grid; gap: 14px; max-height: 95vh; overflow: auto; }
+.modal-caja { width: min(1300px, 100%); display: grid; gap: 14px; max-height: 95vh; overflow: auto; }
 .acciones { display: flex; gap: 14px; flex-wrap: wrap; }
 
 .aviso {
@@ -162,3 +172,19 @@ a.boton { display: inline-block; text-decoration: none; }
 
 .solo-elementos[hidden] { display: none; }
 div.solo-elementos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* Editor visual del resumen (Quill) con el tema retro */
+div.solo-elementos.bloque-resumen { display: block; }
+.bloque-resumen .meta { display: block; margin-bottom: 6px; }
+.bloque-resumen .ql-toolbar.ql-snow { background: var(--panel); border: 3px solid var(--borde); }
+.bloque-resumen .ql-container.ql-snow { border: 3px solid var(--borde); border-top: 0; background: #05051a; font-family: inherit; }
+.bloque-resumen .ql-editor { min-height: 160px; max-height: 320px; overflow-y: auto; color: var(--texto); font-size: 14px; }
+.bloque-resumen .ql-editor.ql-blank::before { color: var(--gris); font-style: normal; }
+.bloque-resumen .ql-snow .ql-stroke { stroke: var(--cian); }
+.bloque-resumen .ql-snow .ql-fill { fill: var(--cian); }
+.bloque-resumen .ql-snow .ql-picker { color: var(--cian); }
+.bloque-resumen .ql-snow .ql-picker-options { background: var(--panel); border-color: var(--borde); }
+.bloque-resumen .ql-snow.ql-toolbar button:hover .ql-stroke,
+.bloque-resumen .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: var(--amarillo); }
+.bloque-resumen .ql-snow.ql-toolbar button:hover .ql-fill,
+.bloque-resumen .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: var(--amarillo); }

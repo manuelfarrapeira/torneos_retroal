@@ -125,7 +125,7 @@
         <div>
           <h3>${esc(it.titulo)}${!esTut && it.version ? ` <span class="version">${esc(it.version)}</span>` : ""}</h3>
           ${esTut ? `<p class="meta">${esc(it.enlace)}</p>` : `
-            <p>${esc(it.resumen)}</p>
+            <div class="resumen-html">${it.resumen_vista ?? esc(it.resumen)}</div>
             <p class="meta">FICHERO: ${esc(it.fichero)}
               ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
           ${esTut ? '' : `<p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>`}
@@ -144,7 +144,7 @@
     $('modal-titulo').textContent = (it ? 'EDITAR ' : 'NUEVO ') + SECCIONES[seccion].titulo.replace(/S$/, '');
     $('f-id').value = it ? it.id : '';
     $('f-titulo').value = it ? it.titulo : '';
-    $('f-resumen').value = it ? (it.resumen || '') : '';
+    cargarResumen(it ? (it.resumen_vista ?? '') : '');
     $('f-fichero').value = it ? (it.fichero || '') : '';
     $('f-version').value = it ? (it.version || '') : 'V1';
     $('f-desde').value = it ? (it.bat_desde || '') : '';
@@ -159,6 +159,33 @@
     $('form-error').textContent = '';
     $('modal').hidden = false;
     $('f-titulo').focus();
+  }
+
+  // Editor visual (Quill) del resumen; el servidor vuelve a limpiar el HTML al guardar
+  const COLORES = ['#ffe600', '#00f0ff', '#ff2bd6', '#39ff14', '#ff8a00', '#ff3b3b', '#ffffff', '#9aa0a6'];
+  const quill = new Quill('#editor-resumen', {
+    theme: 'snow',
+    placeholder: 'Descripción...',
+    formats: ['header', 'bold', 'italic', 'underline', 'strike', 'color', 'list'],
+    modules: {
+      toolbar: [
+        [{ header: [2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        [{ color: COLORES }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        ['clean'],
+      ],
+    },
+  });
+
+  function cargarResumen(html) {
+    quill.setContents([]);
+    if (html) quill.clipboard.dangerouslyPasteHTML(html);
+    quill.history.clear();
+  }
+
+  function resumenHtml() {
+    return quill.getText().trim() === '' ? '' : quill.root.innerHTML;
   }
 
   $('form-login').addEventListener('submit', async (e) => {
@@ -232,7 +259,7 @@
     if (esVideo(seccion)) {
       datos.enlace = $('f-enlace').value;
     } else {
-      datos.resumen = $('f-resumen').value;
+      datos.resumen = resumenHtml();
       datos.fichero = $('f-fichero').value;
       datos.version = $('f-version').value;
       datos.bat_desde = $('f-desde').value;

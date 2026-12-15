@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/retro.css?v=4">
+<link rel="stylesheet" href="assets/vendor/quill.snow.css">
+<link rel="stylesheet" href="assets/css/retro.css?v=7">
 </head>
 <body>
 <div class="crt"></div>
@@ -71,7 +72,11 @@
     <h2 id="modal-titulo"></h2>
     <input type="hidden" id="f-id">
     <label>TITULO<input id="f-titulo" maxlength="120" required></label>
-    <label class="solo-elementos">RESUMEN<textarea id="f-resumen" rows="6" maxlength="3000"></textarea></label>
+    <div class="solo-elementos bloque-resumen">
+      <span class="meta">RESUMEN</span>
+      <div id="editor-resumen"></div>
+      <input type="hidden" id="f-resumen">
+    </div>
     <label class="solo-elementos">FICHERO (en descargas/<span id="carpeta"></span>, la extensión es opcional)
       <input id="f-fichero" list="lista-archivos" autocomplete="off">
       <datalist id="lista-archivos"></datalist>
@@ -92,6 +97,7 @@
 </div>
 
 <div id="aviso" class="aviso" hidden></div>
-<script src="assets/js/app.js?v=7"></script>
+<script src="assets/vendor/quill.min.js"></script>
+<script src="assets/js/app.js?v=9"></script>
 </body>
 </html>
