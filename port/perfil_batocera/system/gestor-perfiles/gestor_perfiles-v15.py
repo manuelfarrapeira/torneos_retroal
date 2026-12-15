@@ -24,6 +24,7 @@ except Exception:
     PYGAME_OK = False
 
 VERSION = "v15"
+ICONOS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "iconos")
 LOG_FILE = "/userdata/system/logs/perfiles.log"
 ROMS_DIR = os.path.realpath("/userdata/roms")
 BASE = "/userdata/perfiles"
@@ -432,6 +433,8 @@ class GestorPerfiles(Gtk.Window):
         box.capa_oscura { background-color: rgba(6, 2, 20, 0.80); padding: 30px; }
         label.titulo { font-size: 34px; font-weight: bold; color: #ffe600; margin-bottom: 6px; text-shadow: 3px 3px 0 #ff28c8; }
         label.subtitulo { font-size: 18px; color: #00f0ff; margin-bottom: 18px; }
+        label.titulo_teclado { font-size: 46px; }
+        label.subtitulo_teclado { font-size: 28px; }
         label.nombre_perfil { font-size: 22px; font-weight: bold; color: #f0f0ff; margin-top: 8px; }
         label.badge_activo { font-size: 14px; font-weight: bold; color: #3cff82; }
         label.badge_inactivo { font-size: 14px; color: #a096d2; }
@@ -480,6 +483,16 @@ class GestorPerfiles(Gtk.Window):
             color: #ffffff;
         }
 
+        label.texto_leyenda { font-size: 18px; font-weight: bold; color: #f0f0ff; }
+        label.tecla_leyenda {
+            font-size: 13px;
+            font-weight: bold;
+            color: #ffe600;
+            border: 2px solid #ffe600;
+            border-radius: 12px;
+            padding: 4px 8px;
+        }
+
         button.tecla {
             font-size: 20px;
             font-weight: bold;
@@ -493,10 +506,11 @@ class GestorPerfiles(Gtk.Window):
             background: #ff28c8;
             border-color: #ffe600;
         }
+        button.tecla_grande { font-size: 30px; padding: 22px 10px; }
         button.tecla_ok:focus { background: #1fae5c; border-color: #3cff82; }
         button.tecla_del:focus { background: #c0233a; border-color: #ff4660; }
         label.caja_texto {
-            font-size: 28px;
+            font-size: 44px;
             font-weight: bold;
             color: #ffe600;
             background: #0c0420;
@@ -535,6 +549,7 @@ class GestorPerfiles(Gtk.Window):
         self.overlay.add_overlay(self.vbox)
 
         self.accion_atras = None
+        self.menu_principal = False
         self.ultimo_input_mando = 0
         self.connect("key-press-event", self.on_tecla_presionada)
         self.iniciar_mando()
@@ -548,6 +563,11 @@ class GestorPerfiles(Gtk.Window):
             self.construir_menu()
 
     def on_tecla_presionada(self, widget, event):
+        if self.menu_principal:
+            acciones = {Gdk.KEY_x: "renombrar", Gdk.KEY_y: "imagen", Gdk.KEY_Delete: "borrar", Gdk.KEY_F5: "plantilla"}
+            if event.keyval in acciones:
+                self.accion_menu(acciones[event.keyval])
+                return True
         if event.keyval in (Gdk.KEY_Escape, Gdk.KEY_BackSpace):
             if callable(self.accion_atras):
                 self.accion_atras()
@@ -610,7 +630,9 @@ class GestorPerfiles(Gtk.Window):
                             self.mover_foco(Gtk.DirectionType.RIGHT)
                             self.ultimo_input_mando = ahora
                 elif event.type == pygame.JOYBUTTONDOWN:
-                    if event.button in (0, 2, 7):
+                    if self.menu_principal and event.button in (2, 3, 6, 7):
+                        self.accion_menu({2: "renombrar", 3: "imagen", 6: "borrar", 7: "plantilla"}[event.button])
+                    elif event.button in (0, 2, 7):
                         foco = self.get_focus()
                         if isinstance(foco, Gtk.Button):
                             foco.clicked()
@@ -623,7 +645,51 @@ class GestorPerfiles(Gtk.Window):
                 log(f"Error leyendo eventos del mando: {e}", "WARN")
         return True
 
+    def crear_leyenda(self, items):
+        # items: (icono o texto, descripción); si no hay PNG con ese nombre se dibuja el texto en mayúsculas
+        barra = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=26)
+        barra.set_halign(Gtk.Align.CENTER)
+        for clave, texto in items:
+            caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            ruta = os.path.join(ICONOS_DIR, clave + ".png")
+            if os.path.exists(ruta):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_size(ruta, 36, 36)
+                    caja.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except Exception:
+                    caja.pack_start(Gtk.Label(label=clave.upper()), False, False, 0)
+            else:
+                etq = Gtk.Label(label=clave.upper())
+                etq.get_style_context().add_class("tecla_leyenda")
+                caja.pack_start(etq, False, False, 0)
+            lbl = Gtk.Label(label=texto)
+            lbl.get_style_context().add_class("texto_leyenda")
+            caja.pack_start(lbl, False, False, 0)
+            barra.pack_start(caja, False, False, 0)
+        return barra
+
+    def perfil_enfocado(self):
+        return getattr(self.get_focus(), "perfil", None)
+
+    def accion_menu(self, accion):
+        # Acciones de los botones del mando sobre el perfil seleccionado en el menú principal
+        perfil = self.perfil_enfocado()
+        if accion == "plantilla":
+            self.on_actualizar_plantilla(None)
+        elif perfil is None:
+            self.mostrar_aviso("Selecciona primero un perfil.")
+        elif accion == "renombrar":
+            self.pedir_nuevo_nombre(None, perfil)
+        elif accion == "imagen":
+            self.on_galeria_avatares(None, perfil)
+        elif accion == "borrar":
+            if perfil == self.get_activo():
+                self.mostrar_aviso("No puedes borrar el perfil activo.")
+            else:
+                self.pedir_confirmacion_borrado(None, perfil)
+
     def limpiar_ui(self):
+        self.menu_principal = False
         for child in self.vbox.get_children():
             self.vbox.remove(child)
 
@@ -728,6 +794,7 @@ class GestorPerfiles(Gtk.Window):
             if perfil == actual:
                 btn.get_style_context().add_class("tarjeta_activa")
             btn.connect("clicked", self.on_cambiar_perfil, perfil)
+            btn.perfil = perfil
 
             grid.attach(btn, col, fila, 1, 1)
             if primer_boton is None:
@@ -757,35 +824,11 @@ class GestorPerfiles(Gtk.Window):
         btn_add.connect("clicked", self.on_crear_perfil)
         grid.attach(btn_add, idx_add % columnas, idx_add // columnas, 1, 1)
 
-        barra_inf = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        barra_inf.set_halign(Gtk.Align.CENTER)
-
-        btn_avatar = Gtk.Button(label="[IMG]  Cambiar imagen de perfil")
-        btn_avatar.get_style_context().add_class("accion")
-        btn_avatar.connect("clicked", self.on_elegir_perfil_para_avatar)
-        barra_inf.pack_start(btn_avatar, False, False, 0)
-
-        btn_renombrar = Gtk.Button(label="[REN]  Renombrar perfil")
-        btn_renombrar.get_style_context().add_class("accion")
-        btn_renombrar.connect("clicked", self.on_renombrar_perfil)
-        barra_inf.pack_start(btn_renombrar, False, False, 0)
-
-        btn_actualizar = Gtk.Button(label="[SYNC]  Actualizar plantilla limpia")
-        btn_actualizar.get_style_context().add_class("accion")
-        btn_actualizar.connect("clicked", self.on_actualizar_plantilla)
-        barra_inf.pack_start(btn_actualizar, False, False, 0)
-
-        btn_borrar = Gtk.Button(label="[DEL]  Borrar perfil")
-        btn_borrar.get_style_context().add_class("accion")
-        btn_borrar.connect("clicked", self.on_borrar_perfil)
-        barra_inf.pack_start(btn_borrar, False, False, 0)
-
-        btn_salir = Gtk.Button(label="[SALIR]  Volver a Batocera")
-        btn_salir.get_style_context().add_class("accion")
-        btn_salir.connect("clicked", lambda w: Gtk.main_quit())
-        barra_inf.pack_start(btn_salir, False, False, 0)
-
-        self.vbox.pack_start(barra_inf, False, False, 10)
+        self.vbox.pack_start(self.crear_leyenda([
+            ("b", "Cargar perfil"), ("r", "Renombrar"), ("y", "Cambiar imagen"),
+            ("select", "Borrar"), ("start", "Actualizar plantilla"), ("a", "Salir"),
+        ]), False, False, 10)
+        self.menu_principal = True
         self.show_all()
         self.present()
         if primer_boton:
@@ -838,10 +881,7 @@ class GestorPerfiles(Gtk.Window):
         # al_elegir: si se indica (creación de perfil), se llama con la ruta elegida en vez de guardar el avatar
         volver = volver or self.construir_menu
         self.limpiar_ui()
-        if al_elegir:
-            self.accion_atras = volver
-        else:
-            self.accion_atras = lambda: self.on_elegir_perfil_para_avatar(None)
+        self.accion_atras = volver
 
         lbl = Gtk.Label(label=f"Elige una imagen para '{perfil}'")
         lbl.get_style_context().add_class("titulo")
@@ -910,10 +950,12 @@ class GestorPerfiles(Gtk.Window):
 
         lbl_t = Gtk.Label(label=titulo)
         lbl_t.get_style_context().add_class("titulo")
+        lbl_t.get_style_context().add_class("titulo_teclado")
         self.vbox.pack_start(lbl_t, False, False, 0)
 
         lbl_s = Gtk.Label(label=subtitulo)
         lbl_s.get_style_context().add_class("subtitulo")
+        lbl_s.get_style_context().add_class("subtitulo_teclado")
         self.vbox.pack_start(lbl_s, False, False, 0)
 
         lbl_input = Gtk.Label(label="_")
@@ -942,7 +984,7 @@ class GestorPerfiles(Gtk.Window):
             ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
             ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
             ["A", "S", "D", "F", "G", "H", "J", "K", "L", "-"],
-            ["Z", "X", "C", "V", "B", "N", "M", "_", "BORRAR", "ACEPTAR"],
+            ["Z", "X", "C", "V", "B", "N", "M", "_", "BORRAR"],
         ]
 
         grid = Gtk.Grid()
@@ -958,23 +1000,33 @@ class GestorPerfiles(Gtk.Window):
                 if tecla == "BORRAR":
                     btn.get_style_context().add_class("tecla_del")
                     btn.connect("clicked", pulsar_borrar)
-                elif tecla == "ACEPTAR":
-                    btn.get_style_context().add_class("tecla_ok")
-                    btn.connect("clicked", pulsar_aceptar)
-                else:
-                    btn.connect("clicked", pulsar_letra, tecla)
+                    grid.attach(btn, c, r, 2, 1)
+                    continue
+                btn.connect("clicked", pulsar_letra, tecla)
                 grid.attach(btn, c, r, 1, 1)
                 if primer_btn is None:
                     primer_btn = btn
 
-        self.vbox.pack_start(grid, True, False, 10)
-
+        # Fila inferior: CANCELAR y ACEPTAR, anchas y grandes
+        fila_final = len(filas)
+        ancho = 10 if not permitir_cancelar else 5
+        btn_ok = Gtk.Button(label="ACEPTAR")
+        btn_ok.get_style_context().add_class("tecla")
+        btn_ok.get_style_context().add_class("tecla_ok")
+        btn_ok.get_style_context().add_class("tecla_grande")
+        btn_ok.connect("clicked", pulsar_aceptar)
         if permitir_cancelar:
-            btn_cancel = Gtk.Button(label="<<  Cancelar y volver")
-            btn_cancel.get_style_context().add_class("accion")
-            btn_cancel.set_halign(Gtk.Align.CENTER)
+            btn_cancel = Gtk.Button(label="CANCELAR")
+            btn_cancel.get_style_context().add_class("tecla")
+            btn_cancel.get_style_context().add_class("tecla_del")
+            btn_cancel.get_style_context().add_class("tecla_grande")
             btn_cancel.connect("clicked", lambda w: self.construir_menu())
-            self.vbox.pack_start(btn_cancel, False, False, 5)
+            grid.attach(btn_cancel, 0, fila_final, ancho, 1)
+            grid.attach(btn_ok, ancho, fila_final, ancho, 1)
+        else:
+            grid.attach(btn_ok, 0, fila_final, ancho, 1)
+
+        self.vbox.pack_start(grid, True, False, 10)
 
         self.show_all()
         if primer_btn:
@@ -1105,7 +1157,7 @@ class GestorPerfiles(Gtk.Window):
             callback_ok=lambda nombre: self.ejecutar_renombrado(viejo, nombre),
             permitir_cancelar=True
         )
-        self.accion_atras = self.on_renombrar_perfil
+        self.accion_atras = self.construir_menu
 
     def ejecutar_renombrado(self, viejo, nuevo):
         if nuevo == viejo:
@@ -1141,7 +1193,45 @@ class GestorPerfiles(Gtk.Window):
         self.construir_menu()
 
     def on_actualizar_plantilla(self, widget):
+        self.limpiar_ui()
+        self.accion_atras = self.construir_menu
+
+        lbl = Gtk.Label(label="¿ACTUALIZAR LA PLANTILLA LIMPIA?")
+        lbl.get_style_context().add_class("titulo")
+        self.vbox.pack_start(lbl, False, False, 10)
+
+        explicacion = (
+            "La plantilla limpia (gamelist-limpio.xml) es la lista de juegos sin favoritos ni partidas jugadas\n"
+            "que se usa como punto de partida al crear un perfil nuevo.\n\n"
+            "Se regenerará en cada sistema a partir de su gamelist.xml actual (quitando favoritos, partidas\n"
+            "jugadas y última partida) y se actualizará la copia gamelist-original.xml.\n"
+            "Así los perfiles que crees a partir de ahora tendrán los juegos y carátulas nuevos.\n\n"
+            "No borra ni modifica los perfiles que ya existen ni sus partidas."
+        )
+        lbl_sub = Gtk.Label(label=explicacion)
+        lbl_sub.get_style_context().add_class("subtitulo")
+        self.vbox.pack_start(lbl_sub, False, False, 20)
+
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=25)
+        hbox.set_halign(Gtk.Align.CENTER)
+
+        btn_no = Gtk.Button(label="<<  NO, cancelar")
+        btn_no.get_style_context().add_class("accion")
+        btn_no.connect("clicked", lambda w: self.construir_menu())
+        hbox.pack_start(btn_no, False, False, 0)
+
+        btn_si = Gtk.Button(label="SÍ, actualizar plantilla")
+        btn_si.get_style_context().add_class("accion")
+        btn_si.connect("clicked", self.ejecutar_actualizar_plantilla)
+        hbox.pack_start(btn_si, False, False, 0)
+
+        self.vbox.pack_start(hbox, True, False, 0)
+        self.show_all()
+        GLib.idle_add(btn_no.grab_focus)
+
+    def ejecutar_actualizar_plantilla(self, widget):
         inicializar_backups_y_limpios(forzar=True)
+        self.construir_menu()
         self.mostrar_aviso("Plantillas 'gamelist-limpio.xml' actualizadas con las últimas carátulas y juegos.")
 
     def on_borrar_perfil(self, widget):
@@ -1191,7 +1281,7 @@ class GestorPerfiles(Gtk.Window):
 
     def pedir_confirmacion_borrado(self, widget, perfil):
         self.limpiar_ui()
-        self.accion_atras = self.on_borrar_perfil
+        self.accion_atras = self.construir_menu
 
         lbl = Gtk.Label(label=f"¿ESTÁS SEGURO DE QUE QUIERES BORRAR '{perfil}'?")
         lbl.get_style_context().add_class("titulo")

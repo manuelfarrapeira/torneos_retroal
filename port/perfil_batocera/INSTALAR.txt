@@ -14,7 +14,7 @@ unos minutos. Cambiar de perfil reinicia EmulationStation.
 
 CONTENIDO
   instalar.sh                    -> instalador (hace todo lo de abajo)
-  system\gestor-perfiles\        -> gestor_perfiles-v15.py y avatares\ (imágenes de perfil)
+  system\gestor-perfiles\        -> gestor_perfiles-v15.py, avatares\ (imágenes de perfil) e iconos\ (botones de la leyenda)
   roms\ports\                    -> "Gestor Perfiles-v15.sh" (+ .keys, mapeo del mando) e images\
                                     (gestor-perfiles-horizontal.jpeg = fondo, gestor-perfiles-vertical.jpeg = carátula)
 
@@ -36,4 +36,6 @@ AVATARES
   imágenes a /userdata/perfiles/imagenes/perfil.
 
 MANDO
-  Palanca/cruceta = mover, B = aceptar, A = atrás.
+  Palanca/cruceta = mover. En el menú principal, sobre el perfil seleccionado (la leyenda inferior lo indica):
+  B = cargar perfil, X = renombrar, Y = cambiar imagen, SELECT = borrar, START = actualizar plantilla limpia,
+  A = salir. En el resto de pantallas: B = aceptar, A = atrás.

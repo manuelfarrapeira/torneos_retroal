@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Port "- RUSTDESK -" de Arcades Retroal: instala RustDesk (control remoto) en Batocera y permite ver el
+"""Port "- CONTROL REMOTO -" (RustDesk) de Arcades Retroal: instala RustDesk (control remoto) en Batocera y permite ver el
 ID y la contraseña y regenerarlos desde la propia consola, con mando y sin terminal ni SSH."""
 import glob
 import os
@@ -463,7 +463,7 @@ class App:
     def marco(self):
         s = self.s
         self.draw_background()
-        self.glow_text("RUSTDESK", 64, ACCENT, MAGENTA, int(60 * s), int(36 * s))
+        self.glow_text("CONTROL REMOTO", 64, ACCENT, MAGENTA, int(60 * s), int(36 * s))
         self.texto("Control remoto de esta Batocera", 26, MUTED, int(64 * s), int(118 * s))
         return pg_rect(self.pg, int(60 * s), int(170 * s), self.w - int(120 * s), self.h - int(270 * s))
 

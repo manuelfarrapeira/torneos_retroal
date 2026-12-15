@@ -1,4 +1,4 @@
-PORT "- RUSTDESK -" PARA BATOCERA (v43)
+PORT "- CONTROL REMOTO -" (RustDesk) PARA BATOCERA (v43)
 =======================================
 Pantalla (pygame, manejada con el mando) para gestionar el control remoto de la Batocera con RustDesk:
   - Instalar RustDesk (Flatpak) y dejarlo arrancando con Batocera como servicio. Fija una contraseña permanente.
@@ -11,7 +11,7 @@ Tras instalar o regenerar, el servicio se para y se vuelve a levantar solo. Nece
 CONTENIDO
   instalar.sh                  -> instalador (hace todo lo de abajo)
   system\retroal-rustdesk\     -> rustdesk.py (la aplicación) e iconos de los botones
-  roms\scripts\                -> "- RUSTDESK - .sh" e images\rustdesk.jpeg y rustdesk-vertical.jpeg
+  roms\scripts\                -> "- CONTROL REMOTO - .sh" e images\rustdesk.jpeg y rustdesk-vertical.jpeg
 
 INSTALACIÓN
   Desde la Retroal ToolBox, o a mano:
@@ -23,7 +23,7 @@ INSTALACIÓN
      /userdata/roms/scripts, lo registra en su gamelist.xml (con copia .bak) y recarga la lista de juegos.
      Elimina los scripts antiguos "- INSTALAR RUSTDESK -", "- DATOS RUSTDESK -", "- RUSTDESK ID -" y
      "- RUSTDESK CONTRASEÑA -" si existían. Se puede ejecutar varias veces.
-  4. Abre "- RUSTDESK -" en Scripts y elige "Instalar RustDesk".
+  4. Abre "- CONTROL REMOTO -" en Scripts y elige "Instalar RustDesk".
 
 MANDO / TECLADO
   D-pad/stick arriba y abajo (o flechas) mover, A (o Enter) aceptar, B (o Esc) salir / volver.

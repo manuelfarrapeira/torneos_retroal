@@ -91,6 +91,8 @@ def calcular():
 
     actuales = []
     for e in existentes:
+        if e.lower().endswith(".sh"):
+            continue
         nombre = nombres.get(e)
         if not nombre:
             base = os.path.splitext(os.path.basename(e))[0]

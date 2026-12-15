@@ -22,9 +22,10 @@ python3 -c "import pygame" 2>/dev/null && echo "pygame OK" || echo "AVISO: pytho
 command -v rsync >/dev/null 2>&1 && echo "rsync OK" || echo "AVISO: no se encuentra 'rsync'"
 
 paso "Instalando la aplicación en $APP_DIR"
-mkdir -p "$APP_DIR/avatares"
+mkdir -p "$APP_DIR/avatares" "$APP_DIR/iconos"
 copiar_texto "$ORIGEN/system/gestor-perfiles/gestor_perfiles-v15.py" "$APP_DIR/gestor_perfiles-v15.py"
 chmod 755 "$APP_DIR/gestor_perfiles-v15.py"
+cp "$ORIGEN/system/gestor-perfiles/iconos/"*.png "$APP_DIR/iconos/"
 # Avatares incluidos: la app los copia a /userdata/perfiles/imagenes/perfil al arrancar (sin pisar los que existan)
 cp "$ORIGEN/system/gestor-perfiles/avatares/"* "$APP_DIR/avatares/"
 

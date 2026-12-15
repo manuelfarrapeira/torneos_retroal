@@ -1,12 +1,12 @@
 #!/bin/bash
-# Instala el port "- RUSTDESK -" de Arcades Retroal en Batocera: una pantalla (pygame, con mando) para
+# Instala el port "- CONTROL REMOTO -" (RustDesk) de Arcades Retroal en Batocera: una pantalla (pygame, con mando) para
 # instalar RustDesk, ver su ID y contraseña y regenerarlos. El port se añade al sistema Scripts.
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-rustdesk/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="- RUSTDESK - "
+NOMBRE="- CONTROL REMOTO - "
 APP_DIR=/userdata/system/retroal-rustdesk
 SCRIPTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
@@ -26,7 +26,7 @@ cp "$ORIGEN/system/retroal-rustdesk/iconos/"*.png "$APP_DIR/iconos/"
 
 paso "Quitando los scripts antiguos de RustDesk (los sustituye este port)"
 mkdir -p "$SCRIPTS/images"
-for viejo in "- INSTALAR RUSTDESK - " "- DATOS RUSTDESK - " "- RUSTDESK ID - " "- RUSTDESK CONTRASEÑA - "; do
+for viejo in "- RUSTDESK - " "- INSTALAR RUSTDESK - " "- DATOS RUSTDESK - " "- RUSTDESK ID - " "- RUSTDESK CONTRASEÑA - "; do
   rm -f "$SCRIPTS/${viejo}.sh" "$SCRIPTS/${viejo}.sh.keys"
 done
 
@@ -50,7 +50,7 @@ if os.path.exists(ruta):
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
 # Entradas de los scripts antiguos de RustDesk
-antiguos = {"./- INSTALAR RUSTDESK - .sh", "./- DATOS RUSTDESK - .sh", "./- RUSTDESK ID - .sh",
+antiguos = {"./- RUSTDESK - .sh", "./- INSTALAR RUSTDESK - .sh", "./- DATOS RUSTDESK - .sh", "./- RUSTDESK ID - .sh",
             "./- RUSTDESK CONTRASEÑA - .sh"}
 for g in [g for g in raiz.findall("game") if g.findtext("path") in antiguos]:
     raiz.remove(g)
