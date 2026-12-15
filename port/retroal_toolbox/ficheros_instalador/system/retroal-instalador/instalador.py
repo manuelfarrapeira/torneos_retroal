@@ -71,6 +71,25 @@ def batocera_version():
     return int(m.group(1)) if m else None
 
 
+def batocera_etiqueta():
+    """Texto de la cabecera: "43.1 - GOLD 8TB" si la versión de la máquina incluye el modelo; si no, solo "43.1"."""
+    txt = os.environ.get("RETROAL_BATOCERA_VERSION", "")
+    if not txt:
+        try:
+            with open("/usr/share/batocera/batocera.version", encoding="utf-8") as f:
+                txt = f.read()
+        except OSError:
+            return None
+    m = re.match(r"\s*(\d+(?:\.\d+)*)(.*)", txt.strip(), re.S)
+    if not m:
+        return None
+    partes = [p.strip() for p in m.group(2).split(" - ")]
+    # "43.1   604 - GOLD 8TB - ARCADES RETROAL ...": tras el número de compilación viene el modelo
+    if len(partes) > 1 and re.match(r"\d+$", partes[0]) and partes[1]:
+        return "%s - %s" % (m.group(1), partes[1])
+    return m.group(1)
+
+
 def _num(v):
     m = re.match(r"\s*(\d+)", str(v or ""))
     return int(m.group(1)) if m else None
@@ -259,6 +278,7 @@ class App:
         self.lock = threading.Lock()
         self.checked = set()  # índices marcados en la lista
         self.bat_ver = batocera_version()
+        self.bat_txt = batocera_etiqueta()
         self.avisos = []
         self.log_off = 0  # líneas desplazadas hacia arriba en el log final
         self.install_btn = None
@@ -665,7 +685,7 @@ class App:
         self.draw_background()
         self.glow_text("★ RETROAL TOOLBOX ★", 50, YELLOW, MAGENTA, 0, int(16 * s), center=True)
         vt = self.font(26, True).render(
-            "TOOLBOX %s · BATOCERA %s" % (self.version, self.bat_ver if self.bat_ver is not None else "?"), True, ACCENT)
+            "TOOLBOX %s · BATOCERA %s" % (self.version, self.bat_txt or (self.bat_ver if self.bat_ver is not None else "?")), True, ACCENT)
         scr.blit(vt, (self.w - vt.get_width() - int(40 * s), int(30 * s)))
         if self.mode == "install":
             self.draw_install()
