@@ -1,0 +1,38 @@
+#!/bin/bash
+# Servicio de Batocera: al arrancar la máquina muestra un popup con los avisos vigentes aún no vistos
+# (consulta https://codefm.synology.me/administrador_batocera/api/avisos.php). Ver aviso_popup.py.
+
+APP_DIR="/userdata/system/retroal-avisos"
+SCRIPT="$APP_DIR/aviso_popup.py"
+PID_FILE="/tmp/retroal_avisos.pid"
+LOG_FILE="/tmp/avisos-popup.log"
+
+en_marcha() {
+    [ -f "$PID_FILE" ] || return 1
+    PID="$(cat "$PID_FILE")"
+    [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null && [[ "$(ps -p "$PID" -o args= 2>/dev/null)" == *"$SCRIPT"* ]]
+}
+
+start() {
+    if en_marcha; then echo "Retroal avisos ya está funcionando."; return 0; fi
+    [ -f "$SCRIPT" ] || { echo "ERROR: no se encuentra $SCRIPT"; return 1; }
+    export DISPLAY=:0
+    export SDL_VIDEODRIVER=x11
+    export PATH="$PATH:/userdata/system/bin"
+    nohup python3 "$SCRIPT" >> "$LOG_FILE" 2>&1 &
+    echo $! > "$PID_FILE"
+    echo "Retroal avisos iniciado."
+}
+
+stop() {
+    if en_marcha; then kill "$(cat "$PID_FILE")"; echo "Retroal avisos detenido."; fi
+    rm -f "$PID_FILE"
+}
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    status) en_marcha && echo "Retroal avisos esperando/mostrando." || echo "Retroal avisos no está en marcha (ya terminó o está detenido)." ;;
+    *) echo "Uso: $0 {start|stop|restart|status}"; exit 1 ;;
+esac

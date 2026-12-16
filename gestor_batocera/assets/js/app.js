@@ -129,7 +129,7 @@
             <p class="meta">FICHERO: ${esc(it.fichero)}
               ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
           ${esTut ? '' : `<p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>`}
-          <p class="meta">ORDEN: ${it.orden}</p>
+          <p class="meta">ORDEN: ${it.orden}${seccion === 'avisos' && it.fecha_aviso ? ` · FECHA: ${esc(it.fecha_aviso.split('-').reverse().join('/'))}${it.dias_vigencia ? ` (${it.dias_vigencia} días)` : ''}` : ''}</p>
         </div>
         <div class="acciones-item">
           <label class="check-activo"><input type="checkbox" data-activo="${it.id}" ${it.activo ? 'checked' : ''}> ACTIVO</label>
@@ -155,6 +155,9 @@
     document.querySelectorAll('.solo-elementos').forEach((e) => { e.hidden = esTut; });
     document.querySelectorAll('.solo-tutoriales').forEach((e) => { e.hidden = !esTut; });
     $('f-fichero').required = !esTut;
+    $('f-fecha-aviso').value = it ? (it.fecha_aviso || '') : '';
+    $('f-dias').value = it && it.dias_vigencia ? it.dias_vigencia : '';
+    document.querySelectorAll('.solo-avisos').forEach((e) => { e.hidden = seccion !== 'avisos'; });
     $('f-enlace').required = esTut;
     $('form-error').textContent = '';
     $('modal').hidden = false;
@@ -258,6 +261,10 @@
     };
     if (esVideo(seccion)) {
       datos.enlace = $('f-enlace').value;
+      if (seccion === 'avisos') {
+        datos.fecha_aviso = $('f-fecha-aviso').value;
+        datos.dias_vigencia = $('f-dias').value;
+      }
     } else {
       datos.resumen = resumenHtml();
       datos.fichero = $('f-fichero').value;

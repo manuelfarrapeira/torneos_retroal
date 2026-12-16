@@ -30,6 +30,22 @@ copiar_texto "$ORIGEN/system/retroal-avisos/mpv-input.conf" "$APP_DIR/mpv-input.
 chmod 755 "$APP_DIR/avisos.py"
 mkdir -p "$APP_DIR/iconos"
 cp "$ORIGEN/system/retroal-avisos/iconos/"*.png "$APP_DIR/iconos/"
+copiar_texto "$ORIGEN/system/retroal-avisos/aviso_popup.py" "$APP_DIR/aviso_popup.py"
+chmod 755 "$APP_DIR/aviso_popup.py"
+
+paso "Instalando el servicio de avisos al arrancar (popup con los avisos nuevos)"
+SERVICES_DIR=/userdata/system/services
+SERVICIO=retroal_avisos
+mkdir -p "$SERVICES_DIR"
+[ -f "$SERVICES_DIR/$SERVICIO" ] && bash "$SERVICES_DIR/$SERVICIO" stop </dev/null || true
+copiar_texto "$ORIGEN/system/services/$SERVICIO" "$SERVICES_DIR/$SERVICIO"
+chmod 755 "$SERVICES_DIR/$SERVICIO"
+if command -v batocera-services >/dev/null 2>&1; then
+  batocera-services enable "$SERVICIO" </dev/null || echo "AVISO: no se pudo activar el servicio (actívalo en Menú > Ajustes del sistema > Servicios)"
+else
+  echo "AVISO: no se encuentra batocera-services; actívalo en Menú > Ajustes del sistema > Servicios"
+fi
+echo "El servicio mostrará el popup en el próximo arranque (no se lanza ahora)."
 
 paso "Instalando yt-dlp y deno en $BIN_DIR (si ya existen se conservan, por si están actualizados)"
 mkdir -p "$BIN_DIR"
@@ -150,6 +166,8 @@ if [ $ES_ACTIVO = 1 ]; then
       mkdir -p "$RELEVO_DIR"
       {
         echo '#!/bin/bash'
+        # ES puede reescribir batocera.conf al cerrarse y perder el servicio activado: se reactiva con ES ya parado
+        echo 'batocera-services enable retroal_avisos </dev/null >/dev/null 2>&1 || true'
       } > "$RELEVO_DIR/avisos.sh"
       # Si este instalador corre dentro de ES, parar ES lo mata a él también: con terminal el
       # relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.

@@ -32,7 +32,8 @@ if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no vál
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($esTutorial) {
-        $filas = $db->query("SELECT id, titulo, enlace, orden, activo FROM $seccion ORDER BY orden, id")->fetchAll();
+        $extraCol = $seccion === 'avisos' ? ', fecha_aviso, dias_vigencia' : '';
+        $filas = $db->query("SELECT id, titulo, enlace, orden, activo$extraCol FROM $seccion ORDER BY orden, id")->fetchAll();
         ok(['items' => $filas]);
     }
     $st = $db->prepare('SELECT id, titulo, resumen, fichero, version, bat_desde, bat_hasta, orden, activo FROM elementos WHERE seccion = ? ORDER BY orden, id');
@@ -76,10 +77,22 @@ if ($esTutorial) {
         fail('El enlace debe ser una URL de YouTube (youtube.com o youtu.be)');
     }
     $campos = [$titulo, $enlace, $orden];
+    $setExtra = $colExtra = $valExtra = '';
+    if ($seccion === 'avisos') {
+        $fecha = trim((string) ($b['fecha_aviso'] ?? ''));
+        $d = DateTime::createFromFormat('!Y-m-d', $fecha);
+        if ($fecha !== '' && (!$d || $d->format('Y-m-d') !== $fecha)) fail('La fecha del aviso no es válida');
+        $dias = trim((string) ($b['dias_vigencia'] ?? ''));
+        if ($dias !== '' && !preg_match('/^[0-9]{1,4}$/', $dias)) fail('Los días de vigencia deben ser un número entero (vacío = 0)');
+        array_push($campos, $fecha, (int) $dias);
+        $setExtra = ', fecha_aviso = ?, dias_vigencia = ?';
+        $colExtra = ', fecha_aviso, dias_vigencia';
+        $valExtra = ', ?, ?';
+    }
     if ($id) {
-        $db->prepare("UPDATE $tabla SET titulo = ?, enlace = ?, orden = ? WHERE id = ?")->execute([...$campos, $id]);
+        $db->prepare("UPDATE $tabla SET titulo = ?, enlace = ?, orden = ?$setExtra WHERE id = ?")->execute([...$campos, $id]);
     } else {
-        $db->prepare("INSERT INTO $tabla (titulo, enlace, orden) VALUES (?, ?, ?)")->execute($campos);
+        $db->prepare("INSERT INTO $tabla (titulo, enlace, orden$colExtra) VALUES (?, ?, ?$valExtra)")->execute($campos);
         $id = (int) $db->lastInsertId();
     }
     ok(['ok' => true, 'id' => $id]);

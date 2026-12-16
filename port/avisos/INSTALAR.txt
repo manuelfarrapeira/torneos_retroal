@@ -8,7 +8,8 @@ Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
 
 CONTENIDO
   instalar.sh                  -> instalador (hace todo lo de abajo)
-  system\retroal-avisos\       -> avisos.py, mpv-input.conf, iconos
+  system\retroal-avisos\       -> avisos.py, aviso_popup.py (popup de avisos nuevos), mpv-input.conf, iconos
+  system\services\             -> retroal_avisos (servicio de Batocera que lanza el popup al arrancar)
   system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba)
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
   roms\ports\                  -> "- AVISOS - .sh" e images\avisos.jpeg y avisos-vertical.jpeg
@@ -30,5 +31,12 @@ MANDO / TECLADO
          o D-pad volumen, B/SELECT = cerrar vídeo.
 
 NOTAS
+  - POPUP AL ARRANCAR: el instalador activa el servicio "retroal_avisos" (Menú > Ajustes del sistema > Servicios).
+    En cada arranque espera a EmulationStation, consulta la API y, si hay avisos vigentes ("vigente": true)
+    que aún no se hayan mostrado, abre un popup con sus títulos (B = cerrar, A = ir a avisos; también con ratón).
+    Los ids mostrados se guardan en /userdata/system/retroal-avisos/avisos_vistos.json y no se repiten.
+    Para volver a ver los avisos: borrar ese fichero, o probar con
+    python3 /userdata/system/retroal-avisos/aviso_popup.py --forzar
+    Registro: /tmp/avisos-popup.log
   - La caché (avisos.json y thumbs\) se crea sola en la primera ejecución.
   - Registro de depuración: /tmp/avisos.log (se puede ignorar).
