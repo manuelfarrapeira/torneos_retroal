@@ -1,0 +1,21 @@
+PORT "Gestor Backup y Restaurar" PARA BATOCERA (v43)
+====================================================
+Crea copias de seguridad de la configuración y las partidas guardadas de Batocera, las restaura
+o las borra. Las copias se guardan en /userdata/system/retroal/backups.
+
+CONTENIDO
+  instalar.sh   -> instalador (hace todo lo de abajo)
+  roms\ports\   -> "- Gestor Backup y Restaurar -.sh" e images\
+                   (backup-horizontal.png = fondo, backup-vertical.png = carátula)
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-backup (por red a \\BATOCERA\share\,
+   o con un pendrive desde el gestor de archivos de Batocera, F1).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-backup/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-backup/instalar.sh
+3. El instalador copia el port y sus imágenes a /userdata/roms/scripts, lo registra en
+   gamelist.xml (con copia .bak, sin pisar lo que ya exista) y recarga EmulationStation.
+   Se puede ejecutar varias veces.
+4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
+   Puedes borrar después la carpeta /userdata/instalador-backup.

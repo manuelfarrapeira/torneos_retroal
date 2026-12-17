@@ -138,6 +138,19 @@ h2 { margin: 0; font-size: 17px; color: var(--cian); text-shadow: 2px 2px 0 #000
 .item.inactivo .check-activo { color: var(--rojo); }
 .vacio { color: var(--gris); text-align: center; padding: 30px 0; }
 
+/* Ports, scripts y servicios: nombres a la izquierda y contenido a la derecha */
+#lista.maestro { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 16px; align-items: start; }
+.lista-nombres { display: grid; gap: 8px; max-height: 70vh; overflow-y: auto; }
+.nombre-item {
+  font-family: var(--pixel); font-size: 12px; text-align: left; line-height: 1.6; cursor: pointer;
+  color: var(--texto); background: #0d0d2b; border: 3px solid var(--borde); padding: 10px 12px; word-break: break-word;
+}
+.nombre-item:hover { border-color: var(--cian); }
+.nombre-item.sel { border-color: var(--amarillo); color: var(--amarillo); background: #1a1a48; }
+.nombre-item.inactivo { opacity: .55; border-style: dashed; }
+.detalle-item .item { margin-bottom: 0; }
+@media (max-width: 760px) { #lista.maestro { grid-template-columns: 1fr; } .lista-nombres { max-height: 220px; } }
+
 .error { color: var(--rojo); font-size: 12px; min-height: 1em; margin: 0; }
 
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 10, .85); display: grid; place-items: center; padding: 16px; overflow: auto; }

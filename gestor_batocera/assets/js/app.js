@@ -113,11 +113,43 @@
     }
   });
 
+  let selId = null;
+
+  function detalleHtml(it) {
+    return `
+      <article class="item${it.activo ? '' : ' inactivo'}">
+        <div>
+          <h3>${esc(it.titulo)}${it.version ? ` <span class="version">${esc(it.version)}</span>` : ''}</h3>
+          <div class="resumen-html">${it.resumen_vista ?? esc(it.resumen)}</div>
+          <p class="meta">FICHERO: ${esc(it.fichero)}
+            ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>
+          <p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>
+          <p class="meta">ORDEN: ${it.orden}</p>
+        </div>
+        <div class="acciones-item">
+          <label class="check-activo"><input type="checkbox" data-activo="${it.id}" ${it.activo ? 'checked' : ''}> ACTIVO</label>
+          <button class="boton chico" data-editar="${it.id}">EDITAR</button>
+          <button class="boton chico rojo" data-borrar="${it.id}">BORRAR</button>
+        </div>
+      </article>`;
+  }
+
   function pintar() {
     const esTut = esVideo(seccion);
     $('lista').classList.toggle('dos-col', esTut);
+    $('lista').classList.toggle('maestro', !esTut);
     if (!items.length) {
       $('lista').innerHTML = '<p class="vacio">NO HAY ELEMENTOS - PULSA + NUEVO</p>';
+      return;
+    }
+    if (!esTut) {
+      if (!items.some((i) => i.id === selId)) selId = items[0].id;
+      const sel = items.find((i) => i.id === selId);
+      $('lista').innerHTML = `
+        <nav class="lista-nombres">${items.map((it) => `
+          <button type="button" class="nombre-item${it.id === selId ? ' sel' : ''}${it.activo ? '' : ' inactivo'}" data-sel="${it.id}">${esc(it.titulo)}</button>`).join('')}
+        </nav>
+        <div class="detalle-item">${detalleHtml(sel)}</div>`;
       return;
     }
     $('lista').innerHTML = items.map((it) => `
@@ -233,6 +265,12 @@
   });
 
   $('lista').addEventListener('click', async (e) => {
+    const se = e.target.closest('[data-sel]');
+    if (se) {
+      selId = Number(se.dataset.sel);
+      pintar();
+      return;
+    }
     const ed = e.target.closest('[data-editar]');
     const bo = e.target.closest('[data-borrar]');
     if (ed) {

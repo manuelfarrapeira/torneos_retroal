@@ -1,0 +1,67 @@
+#!/bin/bash
+# Instala el port "Gestor Backup y Restaurar" de Arcades Retroal en Batocera (copias de seguridad
+# de la configuración y las partidas guardadas, restauración y borrado de copias).
+# Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
+#   bash /userdata/instalador-backup/instalar.sh
+set -e
+
+ORIGEN="$(cd "$(dirname "$0")" && pwd)"
+NOMBRE="- Gestor Backup y Restaurar -"
+TITULO="Gestor Backup y Restaurar"
+PORTS=/userdata/roms/scripts
+ES_API=http://127.0.0.1:1234
+
+paso() { echo; echo "==> $*"; }
+copiar_texto() { tr -d '\r' < "$1" > "$2"; }
+
+paso "Instalando el port \"$TITULO\" en Scripts"
+mkdir -p "$PORTS/images" /userdata/system/retroal/backups
+copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$PORTS/${NOMBRE}.sh"
+chmod 755 "$PORTS/${NOMBRE}.sh"
+cp "$ORIGEN/roms/ports/images/backup-horizontal.png" "$ORIGEN/roms/ports/images/backup-vertical.png" "$PORTS/images/"
+
+paso "Registrando el juego en el gamelist.xml de Scripts"
+ES_ACTIVO=0
+curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
+# Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
+if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
+[ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$TITULO" <<'EOF'
+import os, sys
+import xml.etree.ElementTree as ET
+ruta, nombre, titulo = sys.argv[1:4]
+if os.path.exists(ruta):
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+else:
+    raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+datos = [
+    ("name", titulo),
+    ("desc", "Crea copias de seguridad de la configuración y las partidas guardadas de Batocera, restáuralas o bórralas."),
+    ("image", "./images/backup-horizontal.png"),
+    ("thumbnail", "./images/backup-vertical.png"),
+    ("boxart", "./images/backup-vertical.png"),
+    ("developer", "Arcades Retroal"),
+    ("releasedate", "20260101T000000"),
+    ("region", "es"),
+    ("lang", "es"),
+]
+path = "./" + nombre + ".sh"
+juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
+if juego is None:
+    juego = ET.SubElement(raiz, "game")
+    ET.SubElement(juego, "path").text = path
+for etiqueta, valor in datos:
+    # No se pisa lo que ya exista (imagen personalizada, contador de partidas...)
+    if juego.find(etiqueta) is None:
+        ET.SubElement(juego, etiqueta).text = valor
+ET.indent(arbol, space="\t")
+arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+print("Juego registrado:", path)
+EOF
+
+if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
+  paso "Recargando la lista de juegos de EmulationStation"
+  curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
+fi
+
+paso "Instalación completada. Busca '${TITULO}' en Scripts (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
