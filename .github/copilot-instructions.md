@@ -184,10 +184,10 @@ ni se despliegan con `deploy.ps1`.
   (vídeo de YouTube) y Firefox flatpak (modo kiosk). Los scripts `.sh` deben
   tener saltos de línea Linux (LF) y permisos `chmod +x`.
 
-### `port/tutoriales/` — port "- TUTORIALES -"
+### `port/tutoriales/` — port "Tutoriales"
 Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
 (720p máx., sin descargarlos), sin navegador. Instalación: ver la nota común más abajo.
-- `roms/ports/- TUTORIALES - .sh` (lanzador) e `images/` (carátula)
+- `roms/ports/Tutoriales.sh` (lanzador) e `images/` (carátula)
   → `/userdata/roms/scripts/`
 - `system/retroal-tutoriales/tutoriales.py` (app) y `mpv-input.conf`
   → `/userdata/system/retroal-tutoriales/`

@@ -2,7 +2,7 @@
 """Popup de avisos nuevos de Arcades Retroal para Batocera (se lanza desde el servicio retroal_avisos al arrancar).
 
 Consulta la API de avisos, y si hay avisos vigentes que aún no se han mostrado, los lista en un popup
-con un botón para cerrar y otro para abrir el port "- AVISOS -". Los ids mostrados se guardan en
+con un botón para cerrar y otro para abrir el port "Avisos". Los ids mostrados se guardan en
 avisos_vistos.json para no volver a mostrarlos en el siguiente arranque.
 Uso: aviso_popup.py [--forzar]   (--forzar ignora los avisos ya vistos, solo para pruebas)
 """
@@ -16,7 +16,7 @@ import urllib.request
 API_URL = os.environ.get("RETROAL_AVISOS_API", "https://codefm.synology.me/administrador_batocera/api/avisos.php")
 APP_DIR = os.environ.get("RETROAL_AVISOS_DIR", "/userdata/system/retroal-avisos")
 VISTOS_FILE = os.path.join(APP_DIR, "avisos_vistos.json")
-PORT_SH = "/userdata/roms/ayuda/- AVISOS - .sh"
+PORT_SH = "/userdata/roms/ayuda/Avisos.sh"
 ES_API = "http://127.0.0.1:1234"
 MAX_LINEAS = 6
 TIMEOUT_POPUP = 15
@@ -81,7 +81,7 @@ def guardar_vistos(ids):
 
 
 def abrir_avisos():
-    """Lanza el port - AVISOS - a través de EmulationStation (o directamente si falla)."""
+    """Lanza el port Avisos a través de EmulationStation (o directamente si falla)."""
     try:
         req = urllib.request.Request(ES_API + "/launch", data=PORT_SH.encode("utf-8"), method="POST")
         urllib.request.urlopen(req, timeout=10).read()

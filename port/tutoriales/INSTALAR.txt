@@ -1,4 +1,4 @@
-PORT "- TUTORIALES -" PARA BATOCERA (v43)
+PORT "Tutoriales" PARA BATOCERA (v43)
 =========================================
 Muestra la lista de tutoriales
 con miniaturas y reproduce los vídeos de YouTube sin navegador (pygame + mpv + yt-dlp).
@@ -9,7 +9,7 @@ CONTENIDO
   system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf
   system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba)
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube)
-  roms\ports\                  -> "- TUTORIALES - .sh" e images\tutoriales.jpeg y tutoriales-vertical.jpeg
+  roms\ports\                  -> "Tutoriales.sh" e images\tutoriales.jpeg y tutoriales-vertical.jpeg
 
 INSTALACIÓN EN UNA BATOCERA NUEVA
 1. Copia esta carpeta completa a /userdata/instalador-tutoriales (por red a \\BATOCERA\share\,

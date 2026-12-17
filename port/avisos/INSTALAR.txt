@@ -1,4 +1,4 @@
-PORT "- AVISOS -" PARA BATOCERA (v43)
+PORT "Avisos" PARA BATOCERA (v43)
 =====================================
 Muestra la lista de avisos (vídeos de YouTube) de Arcades Retroal con miniaturas y los reproduce
 sin navegador (pygame + mpv + yt-dlp). Funciona igual que el port de Tutoriales, pero con otra lista:
@@ -12,7 +12,7 @@ CONTENIDO
   system\services\             -> retroal_avisos (servicio de Batocera que lanza el popup al arrancar)
   system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba)
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
-  roms\ports\                  -> "- AVISOS - .sh" e images\avisos.jpeg y avisos-vertical.jpeg
+  roms\ports\                  -> "Avisos.sh" e images\avisos.jpeg y avisos-vertical.jpeg
 
 INSTALACIÓN EN UNA BATOCERA NUEVA
 1. Copia esta carpeta completa a /userdata/instalador-avisos (por red a \\BATOCERA\share\).

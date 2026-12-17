@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala el port "- Retroal ToolBox -" de Arcades Retroal en Batocera: descarga e instala
+# Instala el port "Retroal ToolBox" de Arcades Retroal en Batocera: descarga e instala
 # los demás ports publicados en https://torneos.retroal.com/api/info_ports.php
 # Uso: copiar este script y la carpeta "ficheros_instalador" a /userdata/roms/scripts (\\BATOCERA\share\roms\scripts)
 # y ejecutarlo desde el menú de Batocera (Scripts). También: bash /userdata/roms/scripts/instalador_retroal.sh
@@ -7,9 +7,10 @@ set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)/ficheros_instalador"
 [ -d "$ORIGEN" ] || { echo "ERROR: falta la carpeta ficheros_instalador junto a este script"; exit 1; }
-NOMBRE="- Retroal ToolBox - "
-NOMBRE_ANTIGUO="- INSTALADOR RETROAL - "
-NOMBRE_ANTIGUO2="- INSTALAR PORTS - "
+NOMBRE="Retroal ToolBox"
+NOMBRE_ANTIGUO="- Retroal ToolBox - "
+NOMBRE_ANTIGUO2="- INSTALADOR RETROAL - "
+NOMBRE_ANTIGUO3="- INSTALAR PORTS - "
 APP_DIR=/userdata/system/retroal-instalador
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
@@ -62,7 +63,10 @@ copiar_texto "$ORIGEN/system/retroal-instalador/version.txt" "$APP_DIR/version.t
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
 paso "Instalando el port \"$NOMBRE\" en Scripts"
 mkdir -p "$PORTS/images"
-rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh" "$PORTS/${NOMBRE_ANTIGUO2}.sh"
+rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh" "$PORTS/${NOMBRE_ANTIGUO2}.sh" "$PORTS/${NOMBRE_ANTIGUO3}.sh"
+for c in /userdata/system/configs/emulationstation/collections/custom-*.cfg; do
+  [ -f "$c" ] && sed -i "s#/${NOMBRE_ANTIGUO}\.sh#/${NOMBRE}.sh#" "$c"
+done
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
@@ -72,9 +76,9 @@ ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2"
+migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" "$NOMBRE_ANTIGUO3"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" "$NOMBRE_ANTIGUO3" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
 ruta, nombre = sys.argv[1:3]; antiguos = ["./" + n + ".sh" for n in sys.argv[3:]]

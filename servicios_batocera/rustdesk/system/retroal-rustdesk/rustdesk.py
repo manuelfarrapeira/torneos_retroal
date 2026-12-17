@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Port "- CONTROL REMOTO -" (RustDesk) de Arcades Retroal: instala RustDesk (control remoto) en Batocera y permite ver el
+"""Port "Gestor Remoto" (RustDesk) de Arcades Retroal: instala RustDesk (control remoto) en Batocera y permite ver el
 ID y la contraseña y regenerarlos desde la propia consola, con mando y sin terminal ni SSH."""
 import glob
 import os

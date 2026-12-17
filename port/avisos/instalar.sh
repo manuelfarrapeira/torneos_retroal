@@ -1,12 +1,13 @@
 #!/bin/bash
-# Instala el port "- AVISOS -" de Arcades Retroal en Batocera (vídeos de YouTube con mpv + yt-dlp).
+# Instala el port "Avisos" de Arcades Retroal en Batocera (vídeos de YouTube con mpv + yt-dlp).
 # El port se añade al sistema "Ayuda" (junto al PDF de ayuda), no a Scripts ni a una colección propia.
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-avisos/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="- AVISOS - "
+NOMBRE="Avisos"
+NOMBRE_ANTIGUO="- AVISOS - "
 APP_DIR=/userdata/system/retroal-avisos
 BIN_DIR=/userdata/system/bin
 LANZADOR_DIR=/userdata/system/retroal-ayuda
@@ -96,6 +97,11 @@ command -v batocera-save-overlay >/dev/null 2>&1 && batocera-save-overlay >/dev/
 
 paso "Instalando el port \"$NOMBRE\" en Ayuda"
 mkdir -p "$AYUDA/images"
+# Migración del nombre anterior del port
+rm -f "$AYUDA/${NOMBRE_ANTIGUO}.sh" "$AYUDA/${NOMBRE_ANTIGUO}.sh.keys"
+for c in /userdata/system/configs/emulationstation/collections/custom-*.cfg; do
+  [ -f "$c" ] && sed -i "s#/${NOMBRE_ANTIGUO}\.sh#/${NOMBRE}.sh#" "$c"
+done
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$AYUDA/${NOMBRE}.sh"
 chmod 755 "$AYUDA/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/avisos.jpeg" "$ORIGEN/roms/ports/images/avisos-vertical.jpeg" "$AYUDA/images/"
@@ -106,14 +112,16 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
 [ -f "$AYUDA/gamelist.xml" ] && cp "$AYUDA/gamelist.xml" "$AYUDA/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$AYUDA/gamelist.xml" "$NOMBRE" <<'EOF'
+python3 - "$AYUDA/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre = sys.argv[1:3]
+ruta, nombre, antiguo = sys.argv[1:4]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+for g in [g for g in raiz.findall("game") if g.findtext("path") == "./" + antiguo + ".sh"]:
+    raiz.remove(g)
 datos = [
     ("name", nombre),
     ("desc", "Vídeos de avisos de Arcades Retroal. Se reproducen directamente, sin navegador."),
