@@ -71,6 +71,38 @@ copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
 
+paso "Comprobando que existe el sistema Scripts en EmulationStation"
+python3 - /userdata/system/configs/emulationstation <<'PYEOF'
+import glob, os, sys
+es_config = sys.argv[1]
+ficheros = glob.glob(os.path.join(es_config, "es_systems*.cfg")) + ["/usr/share/emulationstation/es_systems.cfg"]
+for ruta in ficheros:
+    if os.path.exists(ruta) and "<name>scripts</name>" in open(ruta, encoding="utf-8", errors="replace").read():
+        print("Sistema Scripts ya definido en", ruta)
+        break
+else:
+    # Batocera limpia: se crea en un fichero propio que sobrevive a reinicios
+    destino = os.path.join(es_config, "es_systems_scripts.cfg")
+    with open(destino, "w", encoding="utf-8", newline="\n") as f:
+        f.write("""<?xml version="1.0" encoding="UTF-8"?>
+<systemList>
+  <system>
+        <fullname>Scripts</fullname>
+        <name>scripts</name>
+        <manufacturer>##Arcades Retroal</manufacturer>
+        <release>2015</release>
+        <hardware>pc</hardware>
+        <path>/userdata/roms/scripts</path>
+        <extension>.sh</extension>
+        <command>xterm -fs 14 -fg green -bg black -fa "Monospace" -en UTF-8 -sb -rightbar -e bash -c "cd ~/; /bin/bash %ROM%"</command>
+        <platform>scripts</platform>
+        <theme>scripts</theme>
+  </system>
+</systemList>
+""")
+    print("Sistema Scripts creado en", destino)
+PYEOF
+
 paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1

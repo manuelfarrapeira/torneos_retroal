@@ -100,6 +100,7 @@ es_config, lanzador = sys.argv[1:3]
 ficheros = glob.glob(os.path.join(es_config, "es-systems", "es_systems_*.cfg")) + \
            glob.glob(os.path.join(es_config, "es_systems_*.cfg")) + \
            ["/usr/share/emulationstation/es_systems.cfg"]
+definido = False
 for ruta in ficheros:
     if not os.path.exists(ruta):
         continue
@@ -108,6 +109,9 @@ for ruta in ficheros:
     m = re.search(r"<name>ayuda</name>.*?</system>", texto, re.S)
     if not m:
         continue
+    # La subcarpeta es-systems solo guarda copias: EmulationStation no la carga
+    if "/es-systems/" not in ruta.replace("\\", "/"):
+        definido = True
     bloque = nuevo = m.group(0)
     if not re.search(r"<extension>[^<]*\.sh[\s<]", nuevo):
         nuevo = re.sub(r"(<extension>[^<]*?)\s*</extension>", r"\1 .sh</extension>", nuevo, count=1)
@@ -123,9 +127,41 @@ for ruta in ficheros:
     with open(ruta, "w", encoding="utf-8", newline="") as f:
         f.write(texto.replace(bloque, nuevo, 1))
     print("Sistema Ayuda actualizado en", ruta)
+if not definido:
+    # Batocera limpia: el sistema Ayuda no existe, se crea en un fichero propio que sobrevive a reinicios
+    destino = os.path.join(es_config, "es_systems_ayuda.cfg")
+    with open(destino, "w", encoding="utf-8", newline="\n") as f:
+        f.write("""<?xml version="1.0" encoding="UTF-8"?>
+<systemList>
+  <system>
+        <fullname>Ayuda</fullname>
+        <name>ayuda</name>
+        <manufacturer>##Arcades Retroal</manufacturer>
+        <release>2015</release>
+        <hardware>pc</hardware>
+        <path>/userdata/roms/ayuda</path>
+        <extension>.jpg .jpeg .png .bmp .psd .tga .gif .hdr .pic .ppm .pgm .mkv .pdf .mp4 .avi .webm .cbz .mp3 .wav .ogg .flac .mod .xm .stm .s3m .far .it .669 .mtm .sh</extension>
+        <command>/bin/bash """ + lanzador + """ %CONTROLLERSCONFIG% -system %SYSTEM% -rom %ROM% -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%</command>
+        <platform>scripts</platform>
+        <theme>ayuda</theme>
+  </system>
+</systemList>
+""")
+    print("Sistema Ayuda creado en", destino)
 PYEOF
 # /usr/share está en un overlay: sin guardarlo, el cambio se perdería al reiniciar Batocera
 command -v batocera-save-overlay >/dev/null 2>&1 && batocera-save-overlay >/dev/null 2>&1 && echo "Overlay guardado"
+
+paso "Añadiendo el arte del sistema Ayuda al tema 00-RETROAL-THEME (solo lo que falte)"
+TEMA=/userdata/themes/00-RETROAL-THEME
+if [ -d "$TEMA" ]; then
+  for rel in system/ayuda/background.png art/logos/ayuda.png art/consoles/ayuda.png; do
+    if [ -f "$TEMA/$rel" ]; then echo "ya existe: $rel"
+    else mkdir -p "$(dirname "$TEMA/$rel")" && cp "$ORIGEN/system/retroal-ayuda/tema/$rel" "$TEMA/$rel" && echo "creado: $rel"; fi
+  done
+else
+  echo "El tema 00-RETROAL-THEME no está instalado: no se añade el arte"
+fi
 
 paso "Instalando el port \"$NOMBRE\" en Ayuda"
 mkdir -p "$AYUDA/images"
