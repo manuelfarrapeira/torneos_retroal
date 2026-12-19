@@ -229,6 +229,14 @@ copias `.bak`). Ver `LEEME.txt`.
 - Crea/activa la colección **"Torneos"** en EmulationStation con ambos ports
   y copia sus imágenes al tema 00-RETROAL-THEME (`archivos/coleccion-Torneos/`).
 
+## Gestor Batocera (carpeta `gestor_batocera/`)
+
+Panel de administración (HTML/JS + API PHP) de descargas, tutoriales y avisos de Batocera.
+**Regla:** cada vez que se modifique algo en `gestor_batocera/`, publicarlo SIEMPRE en el NAS en
+`\\nas_farra\web\codefm\administrador_batocera` copiando solo los ficheros modificados con `Copy-Item -Force`
+(mismas subcarpetas: `api/`, `assets/`, `index.html`). NUNCA `/MIR`/`/PURGE` y NUNCA tocar
+`data/` ni `descargas/` del destino (datos y ficheros de producción). Verificar con `php -l` por `ssh-nas` si se tocó PHP.
+
 ## Servicio Batocera Manager (carpeta `servicios_batocera/`)
 
 Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y

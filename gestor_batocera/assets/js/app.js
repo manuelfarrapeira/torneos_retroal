@@ -134,10 +134,62 @@
       </article>`;
   }
 
+  const POR_PAGINA = 10;
+  let pagina = 1;
+  let filtro = '';
+  let estado = 'todos';
+
+  const normalizar = (s) => (s ?? '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function asegurarBuscador() {
+    let b = $('buscador');
+    if (!b) {
+      b = document.createElement('input');
+      b.id = 'buscador';
+      b.type = 'search';
+      b.autocomplete = 'off';
+      b.style.cssText = 'width:100%;box-sizing:border-box;margin:0 0 14px';
+      $('lista').before(b);
+      b.addEventListener('input', () => {
+        filtro = b.value;
+        pagina = 1;
+        pintar();
+      });
+    }
+    b.placeholder = 'BUSCAR POR TÍTULO...';
+    b.hidden = false;
+    return b;
+  }
+
+  function pintarPaginador(totalPag) {
+    let p = $('paginador');
+    if (!p) {
+      p = document.createElement('div');
+      p.id = 'paginador';
+      p.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:center;margin:14px 0';
+      $('lista').after(p);
+      p.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pag]');
+        if (!b) return;
+        pagina += Number(b.dataset.pag);
+        pintar();
+      });
+    }
+    p.hidden = totalPag <= 1;
+    p.innerHTML = `
+      <button type="button" class="boton chico" data-pag="-1" ${pagina <= 1 ? 'disabled' : ''}>« ANTERIOR</button>
+      <span>PÁGINA ${pagina} / ${totalPag}</span>
+      <button type="button" class="boton chico" data-pag="1" ${pagina >= totalPag ? 'disabled' : ''}>SIGUIENTE »</button>`;
+  }
+
   function pintar() {
     const esTut = esVideo(seccion);
     $('lista').classList.toggle('dos-col', esTut);
     $('lista').classList.toggle('maestro', !esTut);
+    if ($('paginador')) $('paginador').hidden = true;
+    if ($('buscador')) $('buscador').hidden = true;
+    if ($('contador')) $('contador').hidden = true;
+    if ($('filtro-estado')) $('filtro-estado').hidden = true;
     if (!items.length) {
       $('lista').innerHTML = '<p class="vacio">NO HAY ELEMENTOS - PULSA + NUEVO</p>';
       return;
@@ -152,11 +204,46 @@
         <div class="detalle-item">${detalleHtml(sel)}</div>`;
       return;
     }
-    $('lista').innerHTML = items.map((it) => `
+    asegurarBuscador();
+    const activos = items.filter((i) => i.activo).length;
+    let c = $('contador');
+    if (!c) {
+      c = document.createElement('p');
+      c.id = 'contador';
+      c.className = 'meta';
+      c.style.margin = '0 0 12px';
+      $('buscador').after(c);
+      const r = document.createElement('div');
+      r.id = 'filtro-estado';
+      r.style.cssText = 'display:flex;gap:18px;margin:0 0 12px';
+      r.innerHTML = ['todos', 'activos', 'inactivos'].map((v) => `
+        <label><input type="radio" name="estado" value="${v}"> ${v.toUpperCase()}</label>`).join('');
+      c.after(r);
+      r.addEventListener('change', (e) => {
+        estado = e.target.value;
+        pagina = 1;
+        pintar();
+      });
+    }
+    $('filtro-estado').hidden = false;
+    $('filtro-estado').querySelector(`input[value="${estado}"]`).checked = true;
+    c.hidden = false;
+    c.textContent = `TOTAL: ${items.length} · ACTIVOS: ${activos} · INACTIVOS: ${items.length - activos}`;
+    const coincidentes = items.filter((i) => normalizar(i.titulo).includes(normalizar(filtro.trim()))
+      && (estado === 'todos' || (estado === 'activos') === !!i.activo));
+    if (!coincidentes.length) {
+      $('lista').innerHTML = '<p class="vacio">NINGÚN RESULTADO</p>';
+      return;
+    }
+    const totalPag = Math.ceil(coincidentes.length / POR_PAGINA);
+    pagina = Math.min(Math.max(pagina, 1), totalPag);
+    const visibles = coincidentes.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+    pintarPaginador(totalPag);
+    $('lista').innerHTML = visibles.map((it) => `
       <article class="item${it.activo ? '' : ' inactivo'}">
         <div>
           <h3>${esc(it.titulo)}${!esTut && it.version ? ` <span class="version">${esc(it.version)}</span>` : ""}</h3>
-          ${esTut ? `<p class="meta">${esc(it.enlace)}</p>` : `
+          ${esTut ? `<p class="meta">${/^https?:\/\//i.test(it.enlace || '') ? `<a href="${esc(it.enlace)}" target="_blank" rel="noopener noreferrer">${esc(it.enlace)}</a>` : esc(it.enlace)}</p>` : `
             <div class="resumen-html">${it.resumen_vista ?? esc(it.resumen)}</div>
             <p class="meta">FICHERO: ${esc(it.fichero)}
               ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
@@ -243,6 +330,10 @@
     const t = e.target.closest('.tab');
     if (!t) return;
     seccion = t.dataset.seccion;
+    pagina = 1;
+    filtro = '';
+    estado = 'todos';
+    if ($('buscador')) $('buscador').value = '';
     cargar();
   });
 
