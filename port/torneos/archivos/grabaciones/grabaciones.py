@@ -12,6 +12,11 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from secrets import token_urlsafe
+from urllib.parse import quote
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # segno (generador de QR) va junto al script
 
 VIDEOS_DIR = os.environ.get("RETROAL_VIDEOS_DIR", "/userdata/screenshots")
 ROMS_DIR = os.environ.get("RETROAL_ROMS_DIR", "/userdata/roms")
@@ -267,6 +272,66 @@ class MpvLink:
 LINK = None
 
 
+def local_ip():
+    for target in ("10.255.255.255", "192.168.0.1", "8.8.8.8"):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+                sk.connect((target, 9))
+                ip = sk.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+        except OSError:
+            continue
+    return None
+
+
+class ShareServer:
+    """Sirve un único vídeo por HTTP, bajo una ruta con token aleatorio, para descargarlo desde el móvil."""
+
+    def __init__(self, path):
+        self.path = path
+        self.token = token_urlsafe(12)
+        self.name = os.path.basename(path)
+        self.downloads = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path.split("?")[0] != "/%s/%s" % (outer.token, quote(outer.name)):
+                    self.send_error(404)
+                    return
+                try:
+                    size = os.path.getsize(outer.path)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "video/x-matroska" if outer.name.endswith(".mkv") else "application/octet-stream")
+                    self.send_header("Content-Length", str(size))
+                    self.send_header("Content-Disposition", 'attachment; filename="%s"' % outer.name)
+                    self.end_headers()
+                    with open(outer.path, "rb") as f:
+                        while True:
+                            chunk = f.read(1 << 20)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                    outer.downloads += 1
+                except (OSError, ConnectionError):
+                    pass
+
+        self.httpd = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+        self.httpd.daemon_threads = True
+        self.port = self.httpd.server_address[1]
+        ip = local_ip()
+        self.url = "http://%s:%d/%s/%s" % (ip, self.port, self.token, quote(self.name)) if ip else None
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
 def mpv_cmd(*args):
     if LINK:
         LINK.touch()
@@ -299,6 +364,79 @@ class App:
         self.confirm = None  # vídeo pendiente de confirmar su borrado
         self.confirm_yes = False
         self.confirm_rects = {}
+        self.share = None  # ShareServer activo mientras se muestra el QR
+        self.share_item = None
+
+    # --- enviar al móvil ---
+    def start_share(self, idx):
+        if self.proc or self.share_item or not (0 <= idx < len(self.items)):
+            return
+        item = self.items[idx]
+        try:
+            self.share = ShareServer(item["path"])
+        except OSError as e:
+            self.error_text = "No se pudo compartir: " + (e.strerror or str(e))
+            self.error_until = time.time() + 5
+            return
+        self.share_item = item
+        self._qr = None
+
+    def stop_share(self):
+        if self.share:
+            self.share.close()
+        self.share = self.share_item = None
+        self._qr = None
+
+    def qr_matrix(self):
+        if getattr(self, "_qr", None) is None and self.share and self.share.url:
+            try:
+                import segno
+                self._qr = [list(r) for r in segno.make(self.share.url, error="m").matrix]
+            except Exception:
+                self._qr = []
+        return self._qr or []
+
+    def draw_share(self):
+        pg, s = self.pg, self.s
+        veil = pg.Surface((self.w, self.h), pg.SRCALPHA)
+        veil.fill((0, 0, 0, 225))
+        self.screen.blit(veil, (0, 0))
+        it, sh = self.share_item, self.share
+        bw, bh = min(self.w - int(80 * s), int(1100 * s)), min(self.h - int(60 * s), int(660 * s))
+        box = pg.Rect(0, 0, bw, bh)
+        box.center = (self.w // 2, self.h // 2)
+        self.neon_rect(box, (8, 4, 26), ACCENT, 4)
+        f1, f2, f3 = self.font(40, True), self.font(28), self.font(24)
+        y = box.y + int(26 * s)
+        for text, f, c in (("ENVIAR AL MÓVIL", f1, YELLOW), (it["title"] + "  ·  " + it["when"].strftime("%d/%m/%Y %H:%M"), f2, ACCENT)):
+            img = f.render(self.fit(f, text, bw - int(60 * s)), True, c)
+            self.screen.blit(img, (box.centerx - img.get_width() // 2, y))
+            y += img.get_height() + int(8 * s)
+        m = self.qr_matrix()
+        qr_area = min(box.bottom - y - int(190 * s), int(440 * s))
+        if m:
+            n = len(m) + 8  # 4 módulos de zona de silencio por lado
+            cell = max(2, int(qr_area // n))
+            side = cell * n
+            qx, qy = box.centerx - side // 2, y + int(6 * s)
+            pg.draw.rect(self.screen, (255, 255, 255), (qx, qy, side, side))
+            for r, row in enumerate(m):
+                for c, v in enumerate(row):
+                    if v:
+                        pg.draw.rect(self.screen, (0, 0, 0), (qx + (c + 4) * cell, qy + (r + 4) * cell, cell, cell))
+            y = qy + side + int(14 * s)
+        else:
+            msg = "No se detecta la red local (¿sin Wi-Fi/Ethernet?)"
+            img = f2.render(msg, True, (255, 120, 120))
+            self.screen.blit(img, (box.centerx - img.get_width() // 2, y + int(80 * s)))
+            y += int(200 * s)
+        lines = ["Escanea el QR con la cámara del móvil (misma red Wi-Fi)",
+                 "Descargas completadas: %d" % sh.downloads]
+        for text, c in zip(lines, (TEXT, MUTED)):
+            img = f3.render(self.fit(f3, text, bw - int(40 * s)), True, c)
+            self.screen.blit(img, (box.centerx - img.get_width() // 2, y))
+            y += img.get_height() + int(6 * s)
+        self.draw_hints([("b", "Cerrar")], box.x + int(30 * s), box.bottom - int(46 * s), self.font(21))
 
     # --- borrado ---
     def ask_delete(self, idx):
@@ -760,7 +898,7 @@ class App:
             pg.draw.rect(self.screen, ACCENT, (self.w - int(14 * s), bar_y, int(6 * s), bar_h), border_radius=3)
         f_foot = self.font(21)
         self.draw_hints([("updownleftright", "Mover"), ("b", "Reproducir"), ("r", "Eliminar"),
-                         ("a", "Salir"), ("start", "Recargar")], m, self.h - int(44 * s), f_foot)
+                         ("y", "Enviar al móvil"), ("a", "Salir"), ("start", "Recargar")], m, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - m - st.get_width(), self.h - int(40 * s)))
         self.draw_scanlines()
@@ -768,6 +906,8 @@ class App:
             self.draw_overlay()
         if self.confirm:
             self.draw_confirm()
+        if self.share_item:
+            self.draw_share()
 
     def draw_confirm(self):
         pg, s = self.pg, self.s
@@ -878,6 +1018,12 @@ def main():
                     elif e.button in (1, 6):
                         app.quit_video()
                 continue  # mpv tiene el control mientras reproduce
+            if app.share_item:
+                if (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q, pygame.K_RETURN, pygame.K_SPACE, pygame.K_m)) \
+                        or (e.type == pygame.JOYBUTTONDOWN and e.button in (0, 1, 3)) \
+                        or (e.type == pygame.MOUSEBUTTONDOWN and e.button == 1):
+                    app.stop_share()
+                continue
             if app.confirm:
                 if e.type == pygame.KEYDOWN:
                     if e.key in (pygame.K_LEFT, pygame.K_RIGHT):
@@ -911,6 +1057,8 @@ def main():
                     running = False
                 elif e.key == pygame.K_DELETE:
                     app.ask_delete(app.sel)
+                elif e.key == pygame.K_m:
+                    app.start_share(app.sel)
                 elif e.key == pygame.K_LEFT:
                     app.move(-1, 0)
                 elif e.key == pygame.K_RIGHT:
@@ -933,6 +1081,8 @@ def main():
                     app.play(app.sel)
                 elif e.button == 2:
                     app.ask_delete(app.sel)
+                elif e.button == 3:
+                    app.start_share(app.sel)
                 elif e.button in (6, 7):
                     app.reload()
             elif e.type == pygame.JOYAXISMOTION:
@@ -976,6 +1126,7 @@ def main():
             app.draw()
             pygame.display.flip()
 
+    app.stop_share()
     if app.proc:
         app.proc.terminate()
     pygame.quit()

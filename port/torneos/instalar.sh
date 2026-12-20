@@ -123,6 +123,7 @@ copiar_texto "$ORIGEN/grabaciones/grabaciones.py" "$GRAB_DIR/grabaciones.py"
 chmod 755 "$GRAB_DIR/grabaciones.py"
 copiar_texto "$ORIGEN/grabaciones/mpv-input.conf" "$GRAB_DIR/mpv-input.conf"
 cp "$ORIGEN/grabaciones/iconos/"*.png "$GRAB_DIR/iconos/"
+rm -rf "$GRAB_DIR/segno" && cp -r "$ORIGEN/grabaciones/segno" "$GRAB_DIR/segno"  # generador de QR (puro Python)
 copiar_texto "$ORIGEN/grabaciones/grabaciones.sh" "$PORTS/${NOMBRE3}.sh"
 chmod 755 "$PORTS/${NOMBRE3}.sh"
 cp "$ORIGEN/grabaciones/grabaciones-horizontal.jpeg" "$PORTS/images/grabaciones.jpeg"
