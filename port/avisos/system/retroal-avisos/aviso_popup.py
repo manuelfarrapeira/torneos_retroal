@@ -13,7 +13,7 @@ import sys
 import time
 import urllib.request
 
-API_URL = os.environ.get("RETROAL_AVISOS_API", "https://codefm.synology.me/administrador_batocera/api/avisos.php")
+API_URL = os.environ.get("RETROAL_AVISOS_API", "https://toolbox.retroal.com/api/avisos.php")
 APP_DIR = os.environ.get("RETROAL_AVISOS_DIR", "/userdata/system/retroal-avisos")
 VISTOS_FILE = os.path.join(APP_DIR, "avisos_vistos.json")
 PORT_SH = "/userdata/roms/ayuda/Avisos.sh"

@@ -3,7 +3,7 @@ PORT "Avisos" PARA BATOCERA (v43)
 Muestra la lista de avisos (vídeos de YouTube) de Arcades Retroal con miniaturas y los reproduce
 sin navegador (pygame + mpv + yt-dlp). Funciona igual que el port de Tutoriales, pero con otra lista:
 la que se gestiona en la pestaña AVISOS del gestor_batocera
-(https://codefm.synology.me/administrador_batocera/api/avisos.php).
+(https://toolbox.retroal.com/api/avisos.php).
 Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
 
 CONTENIDO

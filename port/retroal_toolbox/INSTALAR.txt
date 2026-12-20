@@ -1,7 +1,7 @@
 Retroal ToolBox (Arcades Retroal) - port "Retroal ToolBox"
 ==================================================================
 Muestra una unica lista (sin separar por tipo) que se rellena consultando
-https://codefm.synology.me/administrador_batocera/api/ :
+https://toolbox.retroal.com/api/ :
   - PORTS     (info_ports.php)     descarga el .rar, lo descomprime y ejecuta
                                    el instalar.sh que lleva dentro.
   - SERVICIOS (info_servicios.php) igual que los ports.

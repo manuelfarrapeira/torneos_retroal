@@ -1,6 +1,6 @@
 #!/bin/bash
 # Servicio de Batocera: al arrancar la máquina muestra un popup con los avisos vigentes aún no vistos
-# (consulta https://codefm.synology.me/administrador_batocera/api/avisos.php). Ver aviso_popup.py.
+# (consulta https://toolbox.retroal.com/api/avisos.php). Ver aviso_popup.py.
 
 APP_DIR="/userdata/system/retroal-avisos"
 SCRIPT="$APP_DIR/aviso_popup.py"

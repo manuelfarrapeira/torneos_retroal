@@ -2,7 +2,7 @@
 """Instalador de Arcades Retroal para Batocera.
 
 Muestra una única lista agrupada en ports, scripts y servicios, que se rellena consultando
-https://codefm.synology.me/administrador_batocera/api/info_<tipo>.php.
+https://toolbox.retroal.com/api/info_<tipo>.php.
 - Ports y servicios: descarga el .rar, lo descomprime y ejecuta el instalar.sh
   que lleva dentro (si falta, muestra un error).
 - Scripts: descarga el .rar, lo descomprime y copia su contenido a roms/scripts.
@@ -19,7 +19,7 @@ import urllib.request
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-API_BASE = os.environ.get("RETROAL_API_BASE", "https://codefm.synology.me/administrador_batocera/api/")
+API_BASE = os.environ.get("RETROAL_API_BASE", "https://toolbox.retroal.com/api/")
 ALLOWED_HOST = urlparse(API_BASE).hostname
 # (clave interna, nombre, API, texto cuando no hay elementos); en pantalla se muestran todos en una sola lista
 TABS = [
