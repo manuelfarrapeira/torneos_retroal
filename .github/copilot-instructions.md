@@ -209,7 +209,7 @@ Lista las grabaciones de partidas de `/userdata/screenshots` (vídeos
 con scroll lateral de miniaturas pequeñas (fotograma ffmpeg, fecha y duración). Izq/der
 navega por los vídeos de un juego y arriba/abajo cambia de juego. Con X (o Supr) elimina el vídeo seleccionado
 tras un aviso de confirmación (por defecto "Cancelar"). Con Y (o M) muestra un código QR para descargar el vídeo seleccionado desde el móvil
-(servidor HTTP temporal con token aleatorio, misma red local; QR con la librería `segno` incluida en `grabaciones/segno/` y copiada por `instalar.sh`). Sin internet.
+(servidor HTTP temporal con token aleatorio, misma red local; antes pregunta si enviarlo como MKV o convertido a MP4 —copia sin recodificar si ya es H.264/AAC— y el MP4 temporal, en `tmp/`, se borra al cerrar el QR; QR con la librería `segno` incluida en `grabaciones/segno/` y copiada por `instalar.sh`). Sin internet.
 Cachés en Batocera: `thumbs/` y `juegos.json`.
 
 **Instalación (tutoriales y torneos):** cada carpeta lleva su `instalar.sh` (idempotente; copia la app, el port y sus imágenes, registra el juego en el `gamelist.xml` de Ports con copia `.bak` sin pisar lo existente, y recarga ES) y un `INSTALAR.txt`/`LEEME.txt`. En una Batocera nueva: copiar la carpeta a `/userdata/instalador-<nombre>` y ejecutar `bash /userdata/instalador-<nombre>/instalar.sh`. Si se añade o cambia un fichero de un port, hay que reflejarlo en su `instalar.sh`.

@@ -131,6 +131,16 @@ def probe_duration(path):
         return None
 
 
+def probe_codec(path, kind):
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", kind + ":0", "-show_entries", "stream=codec_name",
+             "-of", "csv=p=0", path], capture_output=True, text=True, timeout=15)
+        return out.stdout.strip().split("\n")[0].strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def thumb_path(item):
     return os.path.join(THUMB_DIR, "%s-%d.jpg" % (os.path.splitext(os.path.basename(item["path"]))[0], item["size"]))
 
@@ -371,21 +381,120 @@ class App:
     def start_share(self, idx):
         if self.proc or self.share_item or not (0 <= idx < len(self.items)):
             return
-        item = self.items[idx]
+        self.share_item = self.items[idx]
+        self.share = None
+        self.share_stage = "choose"  # choose -> (converting) -> qr
+        self.share_mp4 = False
+        self.share_temp = None
+        self.share_rects = {}
+        self._qr = None
+
+    def accept_share_choice(self):
+        item = self.share_item
+        if not self.share_mp4:
+            self.open_share(item["path"], None)
+            return
+        self.share_stage = "converting"
+        self.convert_started = time.time()
+        self.convert_result = None
+        self.convert_proc = None
+        threading.Thread(target=self._convert, args=(item["path"],), daemon=True).start()
+
+    def _convert(self, src):
+        tmp_dir = os.path.join(BASE_DIR, "tmp")
+        dst = os.path.join(tmp_dir, os.path.splitext(os.path.basename(src))[0] + ".mp4")
         try:
-            self.share = ShareServer(item["path"])
+            os.makedirs(tmp_dir, exist_ok=True)
+            for old in glob.glob(os.path.join(tmp_dir, "*")):
+                os.remove(old)
+            # Solo se recodifica lo que un mp4 no admite tal cual (H.264 y AAC se copian sin pérdida)
+            vc = "copy" if probe_codec(src, "v") == "h264" else "libx264"
+            ac = "copy" if probe_codec(src, "a") in ("aac", "") else "aac"
+            cmd = ["ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", vc]
+            if vc == "libx264":
+                cmd += ["-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"]
+            cmd += ["-c:a", ac, "-movflags", "+faststart", dst]
+            self.convert_proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            rc = self.convert_proc.wait()
+            if self.share_stage != "converting":  # cancelado por el usuario
+                raise OSError("cancelado")
+            if rc != 0 or not os.path.exists(dst):
+                raise OSError("ffmpeg falló")
+            self.convert_result = (dst, None)
+        except (OSError, subprocess.SubprocessError) as e:
+            try:
+                os.remove(dst)
+            except OSError:
+                pass
+            self.convert_result = (None, str(e))
+
+    def poll_share(self):
+        if self.share_item and self.share_stage == "converting" and self.convert_result:
+            (dst, err), self.convert_result = self.convert_result, None
+            if err:
+                self.error_text = "No se pudo convertir a MP4: " + err
+                self.error_until = time.time() + 5
+                self.stop_share()
+            else:
+                self.open_share(dst, dst)
+
+    def open_share(self, path, temp):
+        try:
+            self.share = ShareServer(path)
         except OSError as e:
             self.error_text = "No se pudo compartir: " + (e.strerror or str(e))
             self.error_until = time.time() + 5
+            if temp:
+                try:
+                    os.remove(temp)
+                except OSError:
+                    pass
+            self.share_item = None
             return
-        self.share_item = item
+        self.share_temp = temp
+        self.share_stage = "qr"
         self._qr = None
 
     def stop_share(self):
+        stage = getattr(self, "share_stage", None)
+        self.share_stage = None  # avisa al hilo de conversión de que se canceló
+        if stage == "converting" and getattr(self, "convert_proc", None):
+            try:
+                self.convert_proc.kill()
+            except OSError:
+                pass
         if self.share:
             self.share.close()
-        self.share = self.share_item = None
+        if getattr(self, "share_temp", None):
+            try:
+                os.remove(self.share_temp)
+            except OSError:
+                pass
+        self.share = self.share_item = self.share_temp = None
         self._qr = None
+    def draw_share_choose(self, box, y):
+        pg, s = self.pg, self.s
+        img = self.font(28).render("¿En qué formato quieres enviarlo?", True, TEXT)
+        self.screen.blit(img, (box.centerx - img.get_width() // 2, y + int(20 * s)))
+        self.share_rects = {}
+        bw, bh = int(400 * s), int(130 * s)
+        by = y + int(90 * s)
+        for key, title, sub, x in ((False, "MKV", "Tal cual, sin convertir", box.centerx - bw - int(20 * s)),
+                                   (True, "MP4", "Convertido (compatible con iPhone)", box.centerx + int(20 * s))):
+            r = pg.Rect(x, by, bw, bh)
+            self.share_rects[key] = r
+            active = self.share_mp4 == key
+            if active:
+                pg.draw.rect(self.screen, ACCENT, r)
+            pg.draw.rect(self.screen, ACCENT, r, width=int(3 * s))
+            c = (0, 0, 0) if active else ACCENT
+            t1 = self.font(44, True).render(title, True, c)
+            self.screen.blit(t1, (r.centerx - t1.get_width() // 2, r.y + int(18 * s)))
+            f = self.font(20)
+            t2 = f.render(self.fit(f, sub, bw - int(20 * s)), True, c)
+            self.screen.blit(t2, (r.centerx - t2.get_width() // 2, r.y + int(84 * s)))
+        self.draw_hints([("leftright", "Elegir"), ("b", "Aceptar"), ("a", "Cancelar")],
+                        box.x + int(30 * s), box.bottom - int(46 * s), self.font(21))
 
     def qr_matrix(self):
         if getattr(self, "_qr", None) is None and self.share and self.share.url:
@@ -402,7 +511,9 @@ class App:
         veil.fill((0, 0, 0, 225))
         self.screen.blit(veil, (0, 0))
         it, sh = self.share_item, self.share
-        bw, bh = min(self.w - int(80 * s), int(1100 * s)), min(self.h - int(60 * s), int(660 * s))
+        stage = self.share_stage
+        bw = min(self.w - int(80 * s), int(1100 * s))
+        bh = min(self.h - int(60 * s), int(660 * s) if stage == "qr" else int(520 * s))
         box = pg.Rect(0, 0, bw, bh)
         box.center = (self.w // 2, self.h // 2)
         self.neon_rect(box, (8, 4, 26), ACCENT, 4)
@@ -412,6 +523,19 @@ class App:
             img = f.render(self.fit(f, text, bw - int(60 * s)), True, c)
             self.screen.blit(img, (box.centerx - img.get_width() // 2, y))
             y += img.get_height() + int(8 * s)
+        if stage == "choose":
+            self.draw_share_choose(box, y)
+            return
+        if stage == "converting":
+            dots = "." * (int(time.time() * 2) % 4)
+            img = self.font(36, True).render("Convirtiendo a MP4" + dots, True, TEXT)
+            self.screen.blit(img, (box.centerx - self.font(36, True).size("Convirtiendo a MP4...")[0] // 2, y + int(80 * s)))
+            msg = "Espera un momento… (%d s)" % (time.time() - self.convert_started)
+            img = f3.render(msg, True, MUTED)
+            self.screen.blit(img, (box.centerx - img.get_width() // 2, y + int(150 * s)))
+            self.draw_hints([("b", "Cancelar")], box.x + int(30 * s), box.bottom - int(46 * s), self.font(21))
+            return
+
         m = self.qr_matrix()
         qr_area = min(box.bottom - y - int(190 * s), int(440 * s))
         if m:
@@ -432,7 +556,9 @@ class App:
             y += int(200 * s)
         lines = ["Escanea el QR con la cámara del móvil (misma red Wi-Fi)",
                  "Descargas completadas: %d" % sh.downloads]
-        for text, c in zip(lines, (TEXT, MUTED)):
+        if self.share_temp:
+            lines.append("El MP4 es temporal: se borrará al cerrar este QR.")
+        for text, c in zip(lines, (TEXT, MUTED, YELLOW)):
             img = f3.render(self.fit(f3, text, bw - int(40 * s)), True, c)
             self.screen.blit(img, (box.centerx - img.get_width() // 2, y))
             y += img.get_height() + int(6 * s)
@@ -1019,7 +1145,35 @@ def main():
                         app.quit_video()
                 continue  # mpv tiene el control mientras reproduce
             if app.share_item:
-                if (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q, pygame.K_RETURN, pygame.K_SPACE, pygame.K_m)) \
+                if app.share_stage == "choose":
+                    if e.type == pygame.KEYDOWN:
+                        if e.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                            app.share_mp4 = e.key == pygame.K_RIGHT
+                        elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                            app.accept_share_choice()
+                        elif e.key in (pygame.K_ESCAPE, pygame.K_q):
+                            app.stop_share()
+                    elif e.type == pygame.JOYHATMOTION:
+                        if e.value[0]:
+                            app.share_mp4 = e.value[0] > 0
+                    elif e.type == pygame.JOYAXISMOTION:
+                        if e.axis == 0 and abs(e.value) > 0.7:
+                            app.share_mp4 = e.value > 0
+                    elif e.type == pygame.JOYBUTTONDOWN:
+                        if e.button == 0:
+                            app.accept_share_choice()
+                        elif e.button in (1, 3):
+                            app.stop_share()
+                    elif e.type == pygame.MOUSEMOTION:
+                        for key, r in app.share_rects.items():
+                            if r.collidepoint(e.pos):
+                                app.share_mp4 = key
+                    elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                        for key, r in app.share_rects.items():
+                            if r.collidepoint(e.pos):
+                                app.share_mp4 = key
+                                app.accept_share_choice()
+                elif (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, pygame.K_q, pygame.K_RETURN, pygame.K_SPACE, pygame.K_m)) \
                         or (e.type == pygame.JOYBUTTONDOWN and e.button in (0, 1, 3)) \
                         or (e.type == pygame.MOUSEBUTTONDOWN and e.button == 1):
                     app.stop_share()
@@ -1121,6 +1275,7 @@ def main():
                     mpv_cmd("add", "volume", -5 if ay > 0 else 5)
                     last_vol = now
 
+        app.poll_share()
         app.poll_play()
         if not app.proc:
             app.draw()
