@@ -3,7 +3,7 @@
 #  - "- WEB TORNEOS -" (web de torneos en modo kiosk con Firefox)
 #  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
 #  - "- GRABACIONES -" (partidas grabadas en /userdata/screenshots, reproducidas con mpv)
-#  - "- CARGAR JUEGOS -" (añade a la colección los juegos nuevos publicados en torneos.retroal.com)
+#  - "- CARGAR JUEGOS -" (añade a la colección los juegos nuevos publicados en torneos.retroal.es)
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-torneos/instalar.sh
 set -e
@@ -23,7 +23,7 @@ PERFIL=kiosk-torneos
 ES_API=http://127.0.0.1:1234
 ES_CONFIG=/userdata/system/configs/emulationstation
 COLECCION=Torneos
-API_JUEGOS=https://torneos.retroal.com/api/juegos_parametros.php
+API_JUEGOS=https://torneos.retroal.es/api/juegos_parametros.php
 NO_ENLAZADOS=/tmp/retroal-torneos-no-enlazados.txt
 TEMAS=/userdata/themes
 
@@ -175,7 +175,7 @@ juegos = [
      "./images/ultimos-records-horizontal.jpeg", "./images/ultimos-records-vertical.jpeg"),
     (nombre3, "Grabaciones de partidas de Arcades Retroal: lista los vídeos con el nombre del juego, una imagen y la fecha, y permite reproducirlos o eliminarlos.",
      "./images/grabaciones.jpeg", "./images/grabaciones-vertical.jpeg"),
-    (nombre4, "Carga juegos nuevos en la colección Torneos: consulta torneos.retroal.com, añade los juegos que tengan ROM en esta Batocera, muestra la lista de los añadidos y de los que ya estaban, y reinicia EmulationStation si hay novedades.",
+    (nombre4, "Carga juegos nuevos en la colección Torneos: consulta torneos.retroal.es, añade los juegos que tengan ROM en esta Batocera, muestra la lista de los añadidos y de los que ya estaban, y reinicia EmulationStation si hay novedades.",
      "./images/cargar-juegos.jpeg", "./images/cargar-juegos-vertical.jpeg"),
 ]
 if os.path.exists(ruta):

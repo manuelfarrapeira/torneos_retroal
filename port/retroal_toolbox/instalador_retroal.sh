@@ -1,6 +1,6 @@
 #!/bin/bash
 # Instala el port "Retroal ToolBox" de Arcades Retroal en Batocera: descarga e instala
-# los demás ports publicados en https://torneos.retroal.com/api/info_ports.php
+# los demás ports publicados en https://torneos.retroal.es/api/info_ports.php
 # Uso: copiar este script y la carpeta "ficheros_instalador" a /userdata/roms/scripts (\\BATOCERA\share\roms\scripts)
 # y ejecutarlo desde el menú de Batocera (Scripts). También: bash /userdata/roms/scripts/instalador_retroal.sh
 set -e

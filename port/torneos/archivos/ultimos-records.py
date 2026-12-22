@@ -9,8 +9,8 @@ import time
 import urllib.request
 from datetime import datetime
 
-API_URL = "https://torneos.retroal.com/api/records.php"
-API_CLASIFICACION_URL = "https://torneos.retroal.com/api/clasificacion_torneito.php"
+API_URL = "https://torneos.retroal.es/api/records.php"
+API_CLASIFICACION_URL = "https://torneos.retroal.es/api/clasificacion_torneito.php"
 CACHE_DIR = os.environ.get("RETROAL_CACHE_DIR", "/userdata/system/retroal-records")
 CACHE_FILE = os.path.join(CACHE_DIR, "records.json")
 REFRESH_SECONDS = 600

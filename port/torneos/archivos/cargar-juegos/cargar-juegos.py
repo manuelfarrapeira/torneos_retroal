@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """- CARGAR JUEGOS -: añade a la colección Torneos los juegos nuevos publicados en
-https://torneos.retroal.com/api/juegos_parametros.php (los que tienen ROM en esta Batocera).
+https://torneos.retroal.es/api/juegos_parametros.php (los que tienen ROM en esta Batocera).
 
 Pantalla con tres listas: juegos actuales de la colección, juegos nuevos añadidos y juegos con ROM en el
 servicio que no están en esta Batocera. Si hay juegos nuevos, al salir se aplican parando EmulationStation
@@ -15,7 +15,7 @@ import threading
 import time
 import urllib.request
 
-API = "https://torneos.retroal.com/api/juegos_parametros.php"
+API = "https://torneos.retroal.es/api/juegos_parametros.php"
 COLECCIONES = os.environ.get("RETROAL_COLECCIONES", "/userdata/system/configs/emulationstation/collections")
 ROMS = os.environ.get("RETROAL_ROMS", "/userdata/roms")
 NUEVOS = "/tmp/retroal-cargar-juegos.nuevos"
@@ -68,7 +68,7 @@ def calcular():
         with urllib.request.urlopen(API, timeout=60) as r:
             juegos = json.loads(r.read().decode("utf-8"))
     except Exception as e:
-        return {"error": "No se pudo descargar la lista de juegos de torneos.retroal.com (%s). "
+        return {"error": "No se pudo descargar la lista de juegos de torneos.retroal.es (%s). "
                          "Comprueba la conexión a internet." % e}
     if isinstance(juegos, dict):
         juegos = juegos.get("juegos") or juegos.get("data") or []
@@ -255,7 +255,7 @@ class App:
         self.glow_text("★ CARGAR JUEGOS ★", 64, YELLOW, MAGENTA, int(30 * s))
         margin = int(60 * s)
         f = self.font(28)
-        info = ("Busca en torneos.retroal.com los juegos nuevos y los añade a la colección Torneos "
+        info = ("Busca en torneos.retroal.es los juegos nuevos y los añade a la colección Torneos "
                 "(solo los que tienen su ROM en esta Batocera).")
         for k, line in enumerate(self.wrap(f, info, self.w - 2 * margin)):
             img = f.render(line, True, MUTED)

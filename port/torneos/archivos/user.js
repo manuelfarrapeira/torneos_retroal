@@ -1,4 +1,4 @@
-user_pref("browser.startup.homepage", "https://torneos.retroal.com/");
+user_pref("browser.startup.homepage", "https://torneos.retroal.es/");
 user_pref("browser.startup.page", 1);
 user_pref("browser.sessionstore.resume_from_crash", false);
 user_pref("browser.shell.checkDefaultBrowser", false);

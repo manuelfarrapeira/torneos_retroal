@@ -3,12 +3,12 @@ INSTALADOR TORNEOS (Arcades Retroal) PARA BATOCERA
 
 Qué instala
 -----------
-- Port "- WEB TORNEOS -" en Scripts (abre https://torneos.retroal.com/?kiosk=1
+- Port "- WEB TORNEOS -" en Scripts (abre https://torneos.retroal.es/?kiosk=1
   en Firefox a pantalla completa, sin barra de direcciones).
 - Port "- ULTIMOS RECORDS -" en Scripts: pantalla propia (pygame, sin navegador) que descarga
-  https://torneos.retroal.com/api/records.php y muestra los récords de Torneito, Reto y
+  https://torneos.retroal.es/api/records.php y muestra los récords de Torneito, Reto y
   Supertorneos como tablas (jugador, puntos, fase..., fecha). En Torneito muestra además, a la izquierda,
-  la clasificación general (https://torneos.retroal.com/api/clasificacion_torneito.php). Se maneja con ← → (sección),
+  la clasificación general (https://torneos.retroal.es/api/clasificacion_torneito.php). Se maneja con ← → (sección),
   ↑ ↓ (desplazar), START (actualizar) y B (salir). Guarda una copia en caché por si no hay red.
   El programa se instala en /userdata/system/retroal-records/ y usa su propia carátula y fondo.
 - Port "- GRABACIONES -" en Scripts: lista las partidas grabadas en /userdata/screenshots agrupadas
@@ -16,7 +16,7 @@ Qué instala
   reproduce con mpv; X/Supr elimina el vídeo seleccionado tras confirmar. No necesita internet.
   Requiere ffmpeg/ffprobe y mpv (vienen con Batocera). Se instala en /userdata/system/retroal-grabaciones/.
 - Port "- CARGAR JUEGOS -" en Scripts: sirve para añadir a la colección Torneos los juegos nuevos que se
-  publiquen en https://torneos.retroal.com (necesita internet). Al abrirlo muestra la lista de juegos que
+  publiquen en https://torneos.retroal.es (necesita internet). Al abrirlo muestra la lista de juegos que
   tiene ahora la colección, descarga la lista del servicio, añade los juegos nuevos que tengan su ROM en
   esta Batocera (los muestra como lista) y avisa de los que tienen ROM en el servicio pero no aquí.
   Si hay juegos nuevos reinicia EmulationStation para aplicarlos. Se instala en
@@ -26,7 +26,7 @@ Qué instala
 - Perfil de Firefox "kiosk-torneos".
 - Imagen de fondo, carátula y datos del juego (desarrollador, año, región, descripción).
 - Colección "Torneos": la crea si no existe, añade los cuatro ports y la activa en EmulationStation.
-- Juegos de la colección: descarga la lista de https://torneos.retroal.com/api/juegos_parametros.php
+- Juegos de la colección: descarga la lista de https://torneos.retroal.es/api/juegos_parametros.php
   (necesita internet) y enlaza cada juego por su campo "rom" (si la ROM no está en esa ruta, la
   busca por nombre de fichero en /userdata/roms/<sistema>/). Al final del log lista, con el
   nombre del juego, los que tienen ROM en el servicio pero no se han podido enlazar.

@@ -176,7 +176,7 @@ ni se despliegan con `deploy.ps1`.
   que abrir sesión con `ssh_connect`. Los ficheros de Batocera están en
   `/userdata` (también por red en `\\BATOCERA\share`). No hacer cambios en
   Batocera sin que el usuario lo pida.
-- **Backend que consumen**: la API pública `https://torneos.retroal.com/api/`
+- **Backend que consumen**: la API pública `https://torneos.retroal.es/api/`
   (`tutoriales.php`, `records.php`, `clasificacion_torneito.php`). Si se
   cambia una de esas respuestas, hay que comprobar que los ports siguen
   funcionando.
@@ -196,7 +196,7 @@ Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
 - Cachés generadas en Batocera: `tutoriales.json`, `thumbs/`; log `/tmp/tut.log`.
 
 ### "- CARGAR JUEGOS -" (`port/torneos/archivos/cargar-juegos/`)
-Añade a la colección Torneos los juegos nuevos de `https://torneos.retroal.com/api/juegos_parametros.php` (por su campo `rom`),
+Añade a la colección Torneos los juegos nuevos de `https://torneos.retroal.es/api/juegos_parametros.php` (por su campo `rom`),
 muestra en pantalla (xterm visible, sin ocultar la consola) los juegos actuales, los añadidos y los no enlazables, y reinicia ES
 (parando ES antes de escribir `custom-Torneos.cfg`, porque ES lo reescribe al cerrarse). App en `/userdata/system/retroal-cargar-juegos/`.
 
@@ -221,7 +221,7 @@ Se instala en Batocera copiando la carpeta a `/userdata/instalador-torneos` y
 ejecutando `bash /userdata/instalador-torneos/instalar.sh` (idempotente; hace
 copias `.bak`). Ver `LEEME.txt`.
 - **- WEB TORNEOS -** (`archivos/torneos.sh`, `torneos.sh.keys`, `user.js`):
-  abre `https://torneos.retroal.com/?kiosk=1` en Firefox kiosk (perfil
+  abre `https://torneos.retroal.es/?kiosk=1` en Firefox kiosk (perfil
   `kiosk-torneos`); la palanca hace de ratón (`VELOCIDAD=0.7`).
 - **- ULTIMOS RECORDS -** (`archivos/ultimos-records.sh` y `.py`): pantalla
   pygame con los récords de Torneito, Reto y Supertorneos (+ clasificación
@@ -260,7 +260,7 @@ No sobrescribir ni versionar el estado de runtime de Batocera
 
 - Pestaña **Partidas** (`core/games.py`, `web/js/games.js`): el campo "Juego" es
   un desplegable con logo (catálogo) que también admite texto libre. El catálogo
-  se descarga SIEMPRE de `https://torneos.retroal.com/api/juegos_parametros.php`
+  se descarga SIEMPRE de `https://torneos.retroal.es/api/juegos_parametros.php`
   (`backend/api/juegos_parametros.php`: juegos + parámetros con tipo
   `numero|tiempo|texto`, `es_ranking`, `logo_url`); solo si falla usa la última
   copia en `juegos_catalogo.json`. Juego del catálogo → al terminar se piden un

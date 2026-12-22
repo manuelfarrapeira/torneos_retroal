@@ -27,7 +27,7 @@ sleep 3
 ) &
 AJUSTE_PID=$!
 
-flatpak run org.mozilla.firefox --no-remote -P kiosk-torneos --kiosk "https://torneos.retroal.com/?kiosk=1"
+flatpak run org.mozilla.firefox --no-remote -P kiosk-torneos --kiosk "https://torneos.retroal.es/?kiosk=1"
 
 kill $AJUSTE_PID 2>/dev/null
 for id in $(punteros_evmapy); do

@@ -34,6 +34,6 @@ GAME_SESSION_FILE = APP_DIR / "game_session.json"
 GAME_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v"}
 
 # Catálogo de juegos y parámetros de puntuación (web de torneos)
-CATALOG_URL = "https://torneos.retroal.com/api/juegos_parametros.php"
+CATALOG_URL = "https://torneos.retroal.es/api/juegos_parametros.php"
 CATALOG_FILE = APP_DIR / "juegos_catalogo.json"
 CATALOG_MAX_AGE = 3600
