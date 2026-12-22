@@ -1,4 +1,7 @@
 #!/bin/bash
+rm -f "$NO_ENLAZADOS"
+DOMINIO_WEB=https://torneos.retroal.es
+#!/bin/bash
 # Instala los ports de Arcades Retroal y los añade a la colección Torneos:
 #  - "- WEB TORNEOS -" (web de torneos en modo kiosk con Firefox)
 #  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
@@ -42,6 +45,10 @@ cp() {
     if command cp "$o" "$destino"; then log_copia "$o" "$destino" OK; else log_copia "$o" "$destino" "FALLO"; rc=1; fi
   done
   return $rc
+}
+copiar_dir() {
+  rm -rf "$2"
+  if command cp -r "$1" "$2"; then log_copia "$1" "$2" OK; else log_copia "$1" "$2" "FALLO"; return 1; fi
 }
 copiar_texto() {
   if tr -d '\r' < "$1" > "$2"; then log_copia "$1" "$2" "OK (texto, LF)"; else log_copia "$1" "$2" "FALLO"; return 1; fi
@@ -123,7 +130,7 @@ copiar_texto "$ORIGEN/grabaciones/grabaciones.py" "$GRAB_DIR/grabaciones.py"
 chmod 755 "$GRAB_DIR/grabaciones.py"
 copiar_texto "$ORIGEN/grabaciones/mpv-input.conf" "$GRAB_DIR/mpv-input.conf"
 cp "$ORIGEN/grabaciones/iconos/"*.png "$GRAB_DIR/iconos/"
-rm -rf "$GRAB_DIR/segno" && cp -r "$ORIGEN/grabaciones/segno" "$GRAB_DIR/segno"  # generador de QR (puro Python)
+copiar_dir "$ORIGEN/grabaciones/segno" "$GRAB_DIR/segno"  # generador de QR (puro Python)
 copiar_texto "$ORIGEN/grabaciones/grabaciones.sh" "$PORTS/${NOMBRE3}.sh"
 chmod 755 "$PORTS/${NOMBRE3}.sh"
 cp "$ORIGEN/grabaciones/grabaciones-horizontal.jpeg" "$PORTS/images/grabaciones.jpeg"
@@ -143,6 +150,32 @@ cp "$ORIGEN/cargar-juegos/cargar-juegos-vertical.jpeg" "$PORTS/images/cargar-jue
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
 copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
+# Si Firefox tiene una política WebsiteFilter (lista de sitios permitidos), asegura que incluye el dominio actual
+for POL in /userdata/saves/flatpak/binaries/extension/org.mozilla.firefox.systemconfig/*/*/policies/policies.json; do
+  [ -f "$POL" ] || continue
+  python3 - "$POL" "$DOMINIO_WEB" <<'PYEOF'
+import json, shutil, sys
+ruta, dominio = sys.argv[1], sys.argv[2]
+with open(ruta, encoding="utf-8") as f:
+    datos = json.load(f)
+filtro = datos.get("policies", {}).get("WebsiteFilter")
+if not isinstance(filtro, dict):
+    print("policies.json sin WebsiteFilter: no se modifica")
+    sys.exit(0)
+excepciones = filtro.setdefault("Exceptions", [])
+nueva = [e for e in excepciones if "torneos.retroal.com" not in e]
+if dominio + "/*" not in nueva:
+    nueva.append(dominio + "/*")
+if nueva == excepciones:
+    print("policies.json ya permitía " + dominio)
+    sys.exit(0)
+filtro["Exceptions"] = nueva
+shutil.copy2(ruta, ruta + ".bak")
+with open(ruta, "w", encoding="utf-8") as f:
+    json.dump(datos, f, indent=2, ensure_ascii=False)
+print("policies.json actualizado: permitido " + dominio)
+PYEOF
+done
 INI="$FF_CONFIG/profiles.ini"
 if [ ! -f "$INI" ]; then
   printf '[General]\nStartWithLastProfile=1\nVersion=2\n' > "$INI"
