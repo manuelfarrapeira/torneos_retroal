@@ -20,8 +20,7 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
 3. El instalador copia la aplicación a /userdata/system/retroal-tutoriales, yt-dlp y deno a
    /userdata/system/bin (con permisos de ejecución), el port y su imagen al sistema Ayuda (/userdata/roms/ayuda),
    lo registra en su gamelist.xml (con copia .bak, sin pisar lo que ya exista), añade .sh y un lanzador
-   al sistema Ayuda en es_systems (copia .bak-ayuda), quita el port de Scripts y la antigua colección
-   "Tutoriales", y reinicia EmulationStation. Se puede ejecutar varias veces.
+   al sistema Ayuda en es_systems (copia .bak-ayuda), y reinicia EmulationStation. Se puede ejecutar varias veces.
 4. Si el port no aparece: Menú > Ajustes de juego > Actualizar listas de juegos.
    Puedes borrar después la carpeta /userdata/instalador-tutoriales.
 MANDO / TECLADO

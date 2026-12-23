@@ -12,7 +12,22 @@ $seccion = (string) ($_GET['seccion'] ?? $b['seccion'] ?? '');
 // tutoriales y avisos comparten lógica: solo título + enlace de YouTube, cada uno en su tabla
 $esTutorial = in_array($seccion, ['tutoriales', 'avisos'], true);
 
+// Descarga directa desde el panel (requiere sesión; funciona aunque el elemento no esté activo).
+function enviarFichero(string $ruta): void {
+    header_remove('Content-Type');
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . basename($ruta) . '"');
+    header('Content-Length: ' . filesize($ruta));
+    readfile($ruta);
+    exit;
+}
+
 if ($seccion === 'toolbox') {
+    if (isset($_GET['descargar'])) {
+        $ruta = rutaToolbox();
+        if ($ruta === null) fail('El fichero no existe en descargas/', 404);
+        enviarFichero($ruta);
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (($b['accion'] ?? '') === 'activar') {
             $db->prepare('INSERT INTO ajustes (clave, valor) VALUES ("toolbox_activo", ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')->execute([empty($b['activo']) ? '0' : '1']);
@@ -29,6 +44,15 @@ if ($seccion === 'toolbox') {
 }
 
 if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['descargar']) && !$esTutorial) {
+    $st = $db->prepare('SELECT fichero FROM elementos WHERE seccion = ? AND id = ?');
+    $st->execute([$seccion, (int) $_GET['descargar']]);
+    $fichero = $st->fetchColumn();
+    $real = $fichero !== false ? resolverFichero($seccion, (string) $fichero) : null;
+    if ($real === null) fail('El fichero no existe en descargas/' . $seccion, 404);
+    enviarFichero(carpetaDescargas($seccion) . DIRECTORY_SEPARATOR . $real);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($esTutorial) {

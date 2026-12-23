@@ -8,42 +8,12 @@ set -e
 ORIGEN="$(cd "$(dirname "$0")" && pwd)/ficheros_instalador"
 [ -d "$ORIGEN" ] || { echo "ERROR: falta la carpeta ficheros_instalador junto a este script"; exit 1; }
 NOMBRE="Retroal ToolBox"
-NOMBRE_ANTIGUO="- Retroal ToolBox - "
-NOMBRE_ANTIGUO2="- INSTALADOR RETROAL - "
-NOMBRE_ANTIGUO3="- INSTALAR PORTS - "
 APP_DIR=/userdata/system/retroal-instalador
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
 paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
-# Los ports viven en roms/scripts. Si hubiera una instalación anterior en roms/ports, se quitan de
-# allí (ficheros y gamelist) y se actualizan las rutas en las colecciones personalizadas.
-PORTS_ANTIGUO=/userdata/roms/ports
-migrar_de_ports() {
-  local n c
-  for n in "$@"; do
-    rm -f "$PORTS_ANTIGUO/${n}.sh" "$PORTS_ANTIGUO/${n}.sh.keys"
-    for c in "${ES_CONFIG:-/userdata/system/configs/emulationstation}"/collections/custom-*.cfg; do
-      if [ -f "$c" ]; then sed -i "s#^\./roms/ports/${n}\.sh\r\?\$#./roms/scripts/${n}.sh#" "$c"; fi
-    done
-  done
-  if [ -f "$PORTS_ANTIGUO/gamelist.xml" ]; then
-    python3 - "$PORTS_ANTIGUO/gamelist.xml" "$@" <<'PYEOF'
-import sys
-import xml.etree.ElementTree as ET
-ruta, nombres = sys.argv[1], ["./" + n + ".sh" for n in sys.argv[2:]]
-arbol = ET.parse(ruta); raiz = arbol.getroot()
-quitados = [g for g in raiz.findall("game") if g.findtext("path") in nombres]
-for g in quitados:
-    raiz.remove(g)
-if quitados:
-    ET.indent(arbol, space="\t")
-    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
-    print("Quitados de Ports:", len(quitados))
-PYEOF
-  fi
-}
 
 paso "Comprobando requisitos"
 for cmd in python3 curl unrar; do
@@ -63,10 +33,6 @@ copiar_texto "$ORIGEN/system/retroal-instalador/version.txt" "$APP_DIR/version.t
 # El lanzador va como .txt para que EmulationStation no lo liste como script en roms/scripts.
 paso "Instalando el port \"$NOMBRE\" en Scripts"
 mkdir -p "$PORTS/images"
-rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh" "$PORTS/${NOMBRE_ANTIGUO2}.sh" "$PORTS/${NOMBRE_ANTIGUO3}.sh"
-for c in /userdata/system/configs/emulationstation/collections/custom-*.cfg; do
-  [ -f "$c" ] && sed -i "s#/${NOMBRE_ANTIGUO}\.sh#/${NOMBRE}.sh#" "$c"
-done
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
@@ -108,12 +74,11 @@ ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" "$NOMBRE_ANTIGUO3"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" "$NOMBRE_ANTIGUO2" "$NOMBRE_ANTIGUO3" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre = sys.argv[1:3]; antiguos = ["./" + n + ".sh" for n in sys.argv[3:]]
+ruta, nombre = sys.argv[1:3]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
@@ -130,10 +95,6 @@ datos = [
     ("lang", "es"),
 ]
 path = "./" + nombre + ".sh"
-# Migración del nombre anterior del port
-for g in raiz.findall("game"):
-    if g.findtext("path") in antiguos:
-        raiz.remove(g)
 juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
 if juego is None:
     juego = ET.SubElement(raiz, "game")

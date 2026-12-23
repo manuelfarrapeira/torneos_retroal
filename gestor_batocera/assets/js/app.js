@@ -84,7 +84,7 @@
       $('tb-version').value = r.version;
       $('tb-activo').checked = r.activo;
       $('tb-fichero').innerHTML = r.existe
-        ? `FICHERO: ${esc(r.fichero)} <span class="si">[OK]</span>`
+        ? `FICHERO: ${esc(r.fichero)} <span class="si">[OK]</span> <a class="boton chico" href="api/admin.php?seccion=toolbox&descargar=1">DESCARGAR RAR</a>`
         : 'FICHERO: retroal_toolbox.rar <span class="no">[NO EXISTE EN descargas/ - no se publica]</span>';
     } catch (e) {
       aviso(e.message, true);
@@ -128,6 +128,7 @@
         </div>
         <div class="acciones-item">
           <label class="check-activo"><input type="checkbox" data-activo="${it.id}" ${it.activo ? 'checked' : ''}> ACTIVO</label>
+          ${it.existe ? `<a class="boton chico" href="api/admin.php?seccion=${seccion}&descargar=${it.id}">DESCARGAR</a>` : ''}
           <button class="boton chico" data-editar="${it.id}">EDITAR</button>
           <button class="boton chico rojo" data-borrar="${it.id}">BORRAR</button>
         </div>
@@ -252,6 +253,7 @@
         </div>
         <div class="acciones-item">
           <label class="check-activo"><input type="checkbox" data-activo="${it.id}" ${it.activo ? 'checked' : ''}> ACTIVO</label>
+          ${it.existe ? `<a class="boton chico" href="api/admin.php?seccion=${seccion}&descargar=${it.id}">DESCARGAR</a>` : ''}
           <button class="boton chico" data-editar="${it.id}">EDITAR</button>
           <button class="boton chico rojo" data-borrar="${it.id}">BORRAR</button>
         </div>

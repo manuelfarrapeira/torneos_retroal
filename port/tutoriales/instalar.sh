@@ -7,64 +7,15 @@ set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
 NOMBRE="Tutoriales"
-NOMBRE_ANTIGUO="- TUTORIALES - "
 APP_DIR=/userdata/system/retroal-tutoriales
 BIN_DIR=/userdata/system/bin
 LANZADOR_DIR=/userdata/system/retroal-ayuda
 AYUDA=/userdata/roms/ayuda
 ES_CONFIG=/userdata/system/configs/emulationstation
-TEMAS=/userdata/themes
 ES_API=http://127.0.0.1:1234
 
 paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
-
-# Quita el juego de un gamelist.xml (usado para limpiar instalaciones anteriores en ports y scripts)
-quitar_de_gamelist() {
-  [ -f "$1/gamelist.xml" ] || return 0
-  python3 - "$1/gamelist.xml" "./${NOMBRE}.sh" <<'PYEOF'
-import sys
-import xml.etree.ElementTree as ET
-ruta, path = sys.argv[1:3]
-arbol = ET.parse(ruta); raiz = arbol.getroot()
-quitados = [g for g in raiz.findall("game") if g.findtext("path") == path]
-for g in quitados:
-    raiz.remove(g)
-if quitados:
-    ET.indent(arbol, space="\t")
-    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
-    print("Quitado de", ruta)
-PYEOF
-}
-
-# Elimina la antigua colección "Tutoriales" (config, entrada en es_settings.cfg e imágenes del tema)
-quitar_coleccion() {
-  rm -f "$ES_CONFIG"/collections/custom-[Tt]utoriales.cfg
-  python3 - "$ES_CONFIG/es_settings.cfg" <<'PYEOF'
-import os, sys, shutil, time
-import xml.etree.ElementTree as ET
-ruta = sys.argv[1]
-if not os.path.exists(ruta):
-    sys.exit(0)
-arbol = ET.parse(ruta); raiz = arbol.getroot()
-nodo = next((n for n in raiz.findall("string") if n.get("name") == "CollectionSystemsCustom"), None)
-if nodo is not None:
-    actuales = [c for c in nodo.get("value", "").split(",") if c]
-    nuevas = [c for c in actuales if c.lower() != "tutoriales"]
-    if nuevas != actuales:
-        shutil.copy(ruta, ruta + ".bak-" + time.strftime("%Y%m%d%H%M%S"))
-        nodo.set("value", ",".join(nuevas))
-        ET.indent(arbol, space="\t")
-        arbol.write(ruta, encoding="utf-8", xml_declaration=True)
-        print("Colección 'Tutoriales' desactivada")
-PYEOF
-  for t in "$TEMAS"/*/; do
-    for v in Tutoriales tutoriales custom-Tutoriales custom-tutoriales; do
-      rm -f "$t/art/logos/$v.png"
-      rm -rf "$t/system/$v"
-    done
-  done
-}
 
 paso "Comprobando requisitos"
 for cmd in python3 mpv; do
@@ -165,11 +116,6 @@ fi
 
 paso "Instalando el port \"$NOMBRE\" en Ayuda"
 mkdir -p "$AYUDA/images"
-# Migración del nombre anterior del port
-rm -f "$AYUDA/${NOMBRE_ANTIGUO}.sh" "$AYUDA/${NOMBRE_ANTIGUO}.sh.keys"
-for c in "$ES_CONFIG"/collections/custom-*.cfg; do
-  [ -f "$c" ] && sed -i "s#/${NOMBRE_ANTIGUO}\.sh#/${NOMBRE}.sh#" "$c"
-done
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$AYUDA/${NOMBRE}.sh"
 chmod 755 "$AYUDA/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/tutoriales.jpeg" "$ORIGEN/roms/ports/images/tutoriales-vertical.jpeg" "$AYUDA/images/"
@@ -180,16 +126,14 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
 [ -f "$AYUDA/gamelist.xml" ] && cp "$AYUDA/gamelist.xml" "$AYUDA/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$AYUDA/gamelist.xml" "$NOMBRE" "$NOMBRE_ANTIGUO" <<'EOF'
+python3 - "$AYUDA/gamelist.xml" "$NOMBRE" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre, antiguo = sys.argv[1:4]
+ruta, nombre = sys.argv[1:3]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
-for g in [g for g in raiz.findall("game") if g.findtext("path") == "./" + antiguo + ".sh"]:
-    raiz.remove(g)
 datos = [
     ("name", nombre),
     ("desc", "Vídeos tutoriales de Arcades Retroal: controles, puesta en marcha, Wi-Fi, actualizaciones y más. Se reproducen directamente, sin navegador."),
@@ -215,12 +159,6 @@ arbol.write(ruta, encoding="utf-8", xml_declaration=True)
 print("Juego registrado:", path)
 EOF
 
-paso "Quitando instalaciones anteriores (Ports y Scripts)"
-for viejo in /userdata/roms/ports /userdata/roms/scripts; do
-  rm -f "$viejo/${NOMBRE}.sh" "$viejo/${NOMBRE}.sh.keys"
-  quitar_de_gamelist "$viejo"
-done
-
 if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   paso "Recargando la lista de juegos de EmulationStation"
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
@@ -228,34 +166,21 @@ fi
 
 paso "Instalación completada. Busca '${NOMBRE}' en el sistema Ayuda (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
 
-# EmulationStation reescribe es_settings.cfg al cerrarse y hay que reiniciarlo para que lea el
-# sistema Ayuda modificado: la colección antigua se quita con ES parado.
+# EmulationStation debe reiniciarse para que lea el sistema Ayuda modificado.
 if [ $ES_ACTIVO = 1 ]; then
   echo
   echo "Para aplicar los cambios hay que reiniciar EmulationStation."
   RESP=s
   if [ -t 0 ]; then read -r -p "¿Reiniciar EmulationStation ahora? [S/n] " RESP; fi
   case "$RESP" in
-    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation y vuelve a ejecutar este instalador con EmulationStation parado para quitar la colección antigua." ;;
+    [nN]*) echo "Reinícialo más tarde desde Menú > Salir > Reiniciar EmulationStation." ;;
     *)
-      RELEVO_DIR=/tmp/retroal-relevo.d
-      mkdir -p "$RELEVO_DIR"
-      {
-        echo '#!/bin/bash'
-        echo "ES_CONFIG='$ES_CONFIG'; TEMAS='$TEMAS'"
-        declare -f quitar_coleccion
-        echo 'quitar_coleccion >/dev/null 2>&1'
-      } > "$RELEVO_DIR/tutoriales.sh"
-      # Si este instalador corre dentro de ES, parar ES lo mata a él también: con terminal el
-      # relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.
       if [ -t 0 ]; then
-        setsid nohup bash -c "sleep 1; killall emulationstation >/dev/null 2>&1; for i in \$(seq 1 200); do pidof emulationstation >/dev/null || break; sleep 0.1; done; for f in $RELEVO_DIR/*.sh; do bash \"\$f\"; done; rm -rf $RELEVO_DIR" >/dev/null 2>&1 < /dev/null &
+        setsid nohup bash -c "sleep 1; killall emulationstation" >/dev/null 2>&1 < /dev/null &
         echo "EmulationStation se reiniciará en unos segundos."
       else
         echo "EmulationStation se reiniciará al salir del instalador."
       fi
       ;;
   esac
-else
-  quitar_coleccion
 fi

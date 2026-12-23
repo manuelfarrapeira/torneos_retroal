@@ -53,33 +53,6 @@ copiar_dir() {
 copiar_texto() {
   if tr -d '\r' < "$1" > "$2"; then log_copia "$1" "$2" "OK (texto, LF)"; else log_copia "$1" "$2" "FALLO"; return 1; fi
 }
-# Los ports viven en roms/scripts. Si hubiera una instalación anterior en roms/ports, se quitan de
-# allí (ficheros y gamelist) y se actualizan las rutas en las colecciones personalizadas.
-PORTS_ANTIGUO=/userdata/roms/ports
-migrar_de_ports() {
-  local n c
-  for n in "$@"; do
-    rm -f "$PORTS_ANTIGUO/${n}.sh" "$PORTS_ANTIGUO/${n}.sh.keys"
-    for c in "${ES_CONFIG:-/userdata/system/configs/emulationstation}"/collections/custom-*.cfg; do
-      if [ -f "$c" ]; then sed -i "s#^\./roms/ports/${n}\.sh\r\?\$#./roms/scripts/${n}.sh#" "$c"; fi
-    done
-  done
-  if [ -f "$PORTS_ANTIGUO/gamelist.xml" ]; then
-    python3 - "$PORTS_ANTIGUO/gamelist.xml" "$@" <<'PYEOF'
-import sys
-import xml.etree.ElementTree as ET
-ruta, nombres = sys.argv[1], ["./" + n + ".sh" for n in sys.argv[2:]]
-arbol = ET.parse(ruta); raiz = arbol.getroot()
-quitados = [g for g in raiz.findall("game") if g.findtext("path") in nombres]
-for g in quitados:
-    raiz.remove(g)
-if quitados:
-    ET.indent(arbol, space="\t")
-    arbol.write(ruta, encoding="utf-8", xml_declaration=True)
-    print("Quitados de Ports:", len(quitados))
-PYEOF
-  fi
-}
 
 FF_FALLO=0
 paso "Comprobando Firefox (flatpak)"
@@ -195,7 +168,6 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Si EmulationStation está abierto, recargar primero para que guarde sus cambios pendientes
 # y no sobrescriba después lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-migrar_de_ports "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
 python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" <<'EOF'
 import os, sys
