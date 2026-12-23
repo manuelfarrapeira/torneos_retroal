@@ -123,30 +123,22 @@ cp "$ORIGEN/cargar-juegos/cargar-juegos-vertical.jpeg" "$PORTS/images/cargar-jue
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
 copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
-# Si Firefox tiene una política WebsiteFilter (lista de sitios permitidos), asegura que incluye el dominio actual
+# Si Firefox tiene una política WebsiteFilter (bloqueo de sitios), se quita: afecta a todo Firefox y debe poder navegarse por cualquier web
 for POL in /userdata/saves/flatpak/binaries/extension/org.mozilla.firefox.systemconfig/*/*/policies/policies.json; do
   [ -f "$POL" ] || continue
-  python3 - "$POL" "$DOMINIO_WEB" <<'PYEOF'
+  python3 - "$POL" <<'PYEOF'
 import json, shutil, sys
-ruta, dominio = sys.argv[1], sys.argv[2]
+ruta = sys.argv[1]
 with open(ruta, encoding="utf-8") as f:
     datos = json.load(f)
-filtro = datos.get("policies", {}).get("WebsiteFilter")
-if not isinstance(filtro, dict):
+if "WebsiteFilter" not in datos.get("policies", {}):
     print("policies.json sin WebsiteFilter: no se modifica")
     sys.exit(0)
-excepciones = filtro.setdefault("Exceptions", [])
-nueva = [e for e in excepciones if "torneos.retroal.com" not in e]
-if dominio + "/*" not in nueva:
-    nueva.append(dominio + "/*")
-if nueva == excepciones:
-    print("policies.json ya permitía " + dominio)
-    sys.exit(0)
-filtro["Exceptions"] = nueva
+del datos["policies"]["WebsiteFilter"]
 shutil.copy2(ruta, ruta + ".bak")
 with open(ruta, "w", encoding="utf-8") as f:
     json.dump(datos, f, indent=2, ensure_ascii=False)
-print("policies.json actualizado: permitido " + dominio)
+print("policies.json actualizado: sin bloqueo de sitios web")
 PYEOF
 done
 INI="$FF_CONFIG/profiles.ini"
