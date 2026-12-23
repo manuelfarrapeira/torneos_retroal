@@ -10,13 +10,13 @@ https://toolbox.retroal.com/api/ :
 Si un port/servicio no trae instalar.sh muestra "Falta el instalar.sh en el paquete".
 
 Instalacion en Batocera:
-  1. Copia "instalador_retroal.sh" y la carpeta "ficheros_instalador" a
+  1. Copia "instalador_retroal_toolbox.sh" y la carpeta "ficheros_instalador" a
      \\BATOCERA\share\roms\scripts  (/userdata/roms/scripts)
-  2. En el menu de Batocera: Scripts > instalador_retroal
-     (o por terminal: bash /userdata/roms/scripts/instalador_retroal.sh)
+  2. En el menu de Batocera: Scripts > instalador_retroal_toolbox
+     (o por terminal: bash /userdata/roms/scripts/instalador_retroal_toolbox.sh)
   3. Busca "Retroal ToolBox" en Scripts (si no aparece: Menu > Ajustes de
      juego > Actualizar listas de juegos).
-  4. Al terminar bien, el instalador se elimina solo ("instalador_retroal.sh" y la
+  4. Al terminar bien, el instalador se elimina solo ("instalador_retroal_toolbox.sh" y la
      carpeta "ficheros_instalador"): ya no hacen falta, la ToolBox queda instalada.
      Si la instalacion falla, se conservan para poder reintentar.
 
@@ -32,7 +32,7 @@ Autoactualizacion
   - Al abrir (y con START) consulta info_toolbox.php. Si la version publicada es
     mayor aparece, encima de la lista y sin casilla, la fila "ACTUALIZAR TOOLBOX": al ponerle
     el foco y pulsar START (o clic) pide confirmacion y se actualiza.
-  - Descarga retroal_toolbox.rar (que debe contener instalador_retroal.sh y la carpeta
+  - Descarga retroal_toolbox.rar (que debe contener instalador_retroal_toolbox.sh y la carpeta
     ficheros_instalador), ejecuta el instalador, que se elimina a si mismo junto con
     ficheros_instalador, y borra la carpeta temporal. Con B se reinicia la ToolBox.
   - Publicar: subir el rar a descargas/ del gestor_batocera y poner la version en su

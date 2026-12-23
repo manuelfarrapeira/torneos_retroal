@@ -33,7 +33,7 @@ TMP_DIR = os.path.join(BASE_DIR, "tmp")
 REGISTRY = os.path.join(BASE_DIR, "instalados.json")
 VERSION_FILE = os.path.join(BASE_DIR, "version.txt")  # versión de la ToolBox instalada (V1, V2...)
 UPDATE_API = "info_toolbox.php"
-UPDATE_SCRIPT = "instalador_retroal.sh"
+UPDATE_SCRIPT = "instalador_retroal_toolbox.sh"
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
 # Los instalar.sh dejan aquí un script por colección a activar; se aplican al salir reiniciando ES
 RELEVO_DIR = "/tmp/retroal-relevo.d"
@@ -690,7 +690,7 @@ class App:
         threading.Thread(target=self.update_self, args=(upd,), daemon=True).start()
 
     def update_self(self, upd):
-        """Descarga el .rar de la ToolBox, ejecuta su instalador_retroal.sh (que se borra a sí mismo y a
+        """Descarga el .rar de la ToolBox, ejecuta su instalador_retroal_toolbox.sh (que se borra a sí mismo y a
         ficheros_instalador al acabar bien) y elimina la carpeta temporal."""
         work = os.path.join(TMP_DIR, "toolbox_update")
         try:
