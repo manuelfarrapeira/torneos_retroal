@@ -472,7 +472,7 @@ class App:
         area = self.marco()
         if self.vista == "menu":
             self.draw_menu(area)
-            self.hints([("updown", "Mover"), ("a", "Aceptar"), ("b", "Salir")])
+            self.hints([("updown", "Mover"), ("b", "Aceptar"), ("a", "Salir")])
         elif self.vista == "datos":
             self.draw_datos(area)
             self.hints([("a", "Volver")])
