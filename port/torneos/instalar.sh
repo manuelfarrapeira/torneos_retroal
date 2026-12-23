@@ -86,6 +86,7 @@ chmod 755 "$TORNEOS_DIR/${NOMBRE}.sh"
 copiar_texto "$ORIGEN/torneos.sh.keys" "$TORNEOS_DIR/${NOMBRE}.sh.keys"
 chmod 644 "$TORNEOS_DIR/${NOMBRE}.sh.keys"
 cp "$ORIGEN/clasificacion-torneos.jpg" "$ORIGEN/caratula-torneos.jpg" "$PORTS/images/"
+cp "$ORIGEN/logos/"*.png "$PORTS/images/"  # logos (marquee) de los 5 ports
 
 paso "Instalando el port \"$NOMBRE2\" (pantalla propia, sin navegador)"
 mkdir -p "$RECORDS_DIR"
@@ -201,12 +202,14 @@ if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+LOGOS = ["web-torneos", "ultimos-records", "grabaciones", "cargar-juegos", "grabar-video"]
 for orden, (nombre, desc, imagen, caratula) in enumerate(juegos, 1):
     datos = [
         ("name", nombre),
         ("sortname", f"- {orden} {nombre}"),  # empieza por "-" (arriba en la colección); el primero da la imagen a la carpeta
         ("desc", desc),
         *([("image", imagen), ("thumbnail", caratula), ("boxart", caratula)] if imagen else []),
+        ("marquee", f"/userdata/roms/scripts/images/{LOGOS[orden - 1]}-logo.png"),
         ("developer", "Arcades Retroal"),
         ("releasedate", "20260101T000000"),
         ("region", "es"),

@@ -135,6 +135,7 @@ mkdir -p "$AYUDA/images"
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$AYUDA/${NOMBRE}.sh"
 chmod 755 "$AYUDA/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/avisos.jpeg" "$ORIGEN/roms/ports/images/avisos-vertical.jpeg" "$AYUDA/images/"
+[ -f "$ORIGEN/roms/ports/images/avisos-logo.png" ] && cp "$ORIGEN/roms/ports/images/avisos-logo.png" "$AYUDA/images/"
 
 paso "Registrando el juego en el gamelist.xml de Ayuda"
 ES_ACTIVO=0
@@ -159,6 +160,7 @@ datos = [
     ("image", "./images/avisos.jpeg"),
     ("thumbnail", "./images/avisos-vertical.jpeg"),
     ("boxart", "./images/avisos-vertical.jpeg"),
+    ("marquee", "./images/avisos-logo.png"),
     ("developer", "Arcades Retroal"),
     ("releasedate", "20260101T000000"),
     ("region", "es"),

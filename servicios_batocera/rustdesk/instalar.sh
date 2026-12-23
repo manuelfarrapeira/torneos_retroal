@@ -35,13 +35,17 @@ paso "Instalando el port \"$NOMBRE\" en Scripts"
 copiar_texto "$ORIGEN/roms/scripts/${NOMBRE}.sh" "$SCRIPTS/${NOMBRE}.sh"
 chmod 755 "$SCRIPTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/scripts/images/rustdesk.jpeg" "$ORIGEN/roms/scripts/images/rustdesk-vertical.jpeg" "$SCRIPTS/images/"
+cp "$ORIGEN/roms/scripts/images/rustdesk-logo.png" "$SCRIPTS/images/"
 
 paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-[ -f "$SCRIPTS/gamelist.xml" ] && cp "$SCRIPTS/gamelist.xml" "$SCRIPTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
+# Copias del gamelist en copia_gamelist (dd-mm-yyyy-ssmmhh), máximo 5: al hacer la sexta se borra la más antigua
+COPIAS_GL="$SCRIPTS/copia_gamelist"; mkdir -p "$COPIAS_GL"
+[ -f "$SCRIPTS/gamelist.xml" ] && cp "$SCRIPTS/gamelist.xml" "$COPIAS_GL/gamelist-$(date +%d-%m-%Y-%S%M%H).xml"
+ls -1t "$COPIAS_GL"/gamelist-*.xml 2>/dev/null | tail -n +6 | while IFS= read -r f; do rm -f "$f"; done
 python3 - "$SCRIPTS/gamelist.xml" "$NOMBRE" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
@@ -61,6 +65,7 @@ datos = [
     ("image", "./images/rustdesk.jpeg"),
     ("thumbnail", "./images/rustdesk-vertical.jpeg"),
     ("boxart", "./images/rustdesk-vertical.jpeg"),
+    ("marquee", "./images/rustdesk-logo.png"),
     ("developer", "Arcades Retroal"),
     ("releasedate", "20260101T000000"),
     ("region", "es"),

@@ -36,6 +36,7 @@ mkdir -p "$PORTS/images"
 copiar_texto "$ORIGEN/roms/ports/lanzador.txt" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/instalador.jpeg" "$ORIGEN/roms/ports/images/instalador-vertical.jpeg" "$PORTS/images/"
+cp "$ORIGEN/roms/ports/images/instalador-logo.png" "$PORTS/images/"
 
 paso "Comprobando que existe el sistema Scripts en EmulationStation"
 python3 - /userdata/system/configs/emulationstation <<'PYEOF'
@@ -92,6 +93,7 @@ datos = [
     ("image", "./images/instalador.jpeg"),
     ("thumbnail", "./images/instalador-vertical.jpeg"),
     ("boxart", "./images/instalador-vertical.jpeg"),
+        ("marquee", "./images/instalador-logo.png"),
     ("developer", "Arcades Retroal"),
     ("releasedate", "20260101T000000"),
     ("region", "es"),
