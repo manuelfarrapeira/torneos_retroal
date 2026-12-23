@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/vendor/quill.snow.css">
-<link rel="stylesheet" href="assets/css/retro.css?v=8">
+<link rel="stylesheet" href="assets/css/retro.css?v=12">
 </head>
 <body>
 <div class="crt"></div>
@@ -25,6 +25,7 @@
 </main>
 
 <main id="app" class="pantalla" hidden>
+  <div class="cabecera-fija">
   <header class="cabecera">
     <h1 class="logo pequeno">RETROAL <span>TOOLBOX</span></h1>
     <div class="jugador">1UP <strong id="nombre-usuario"></strong>
@@ -32,6 +33,15 @@
     </div>
   </header>
 
+  <select id="tabs-select" class="tabs-select" aria-label="Sección">
+    <option value="ports">PORTS</option>
+    <option value="scripts">SCRIPTS</option>
+    <option value="servicios">SERVICIOS</option>
+    <option value="tutoriales">TUTORIALES</option>
+    <option value="avisos">AVISOS</option>
+    <option value="toolbox">RETROAL TOOLBOX</option>
+  </select>
+  </div>
   <nav class="tabs" id="tabs" role="tablist">
     <button class="tab" role="tab" data-seccion="ports">PORTS</button>
     <button class="tab" role="tab" data-seccion="scripts">SCRIPTS</button>
@@ -100,6 +110,6 @@
 
 <div id="aviso" class="aviso" hidden></div>
 <script src="assets/vendor/quill.min.js"></script>
-<script src="assets/js/app.js?v=16"></script>
+<script src="assets/js/app.js?v=17"></script>
 </body>
 </html>

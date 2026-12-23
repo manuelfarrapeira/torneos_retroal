@@ -61,6 +61,7 @@
       t.classList.toggle('activa', activa);
       t.setAttribute('aria-selected', activa);
     });
+    $('tabs-select').value = seccion;
     $('panel-toolbox').hidden = seccion !== 'toolbox';
     $('panel-lista').hidden = seccion === 'toolbox';
     if (seccion === 'toolbox') return cargarToolbox();
@@ -328,16 +329,20 @@
     mostrar(false);
   });
 
-  $('tabs').addEventListener('click', (e) => {
-    const t = e.target.closest('.tab');
-    if (!t) return;
-    seccion = t.dataset.seccion;
+  function cambiarSeccion(nueva) {
+    seccion = nueva;
     pagina = 1;
     filtro = '';
     estado = 'todos';
     if ($('buscador')) $('buscador').value = '';
     cargar();
+  }
+
+  $('tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('.tab');
+    if (t) cambiarSeccion(t.dataset.seccion);
   });
+  $('tabs-select').addEventListener('change', (e) => cambiarSeccion(e.target.value));
 
   $('btn-nuevo').addEventListener('click', () => abrirForm(null));
   $('btn-cancelar').addEventListener('click', () => { $('modal').hidden = true; });
