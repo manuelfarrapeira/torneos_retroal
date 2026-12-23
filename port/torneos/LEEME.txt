@@ -23,7 +23,7 @@ Qué instala
   Si hay juegos nuevos reinicia EmulationStation para aplicarlos. Se instala en
   /userdata/system/retroal-cargar-juegos/.
 - Port "- GRABAR VIDEO -" en Scripts: graba la pantalla con ffmpeg (sin batocera-record ni servicios). Se elige el nombre del vídeo,
-  el juego (lista con los juegos de la colección Torneos, o texto libre), si se lanza el juego al empezar (solo juegos de la lista; el juego es obligatorio) y si se para la grabación sola al cerrarlo, la calidad y el audio, y se pulsa
+  el juego (lista con los juegos de la colección Torneos, o texto libre), si se lanza el juego al empezar (solo juegos de la lista; el juego es obligatorio) y si se para la grabación sola al cerrarlo, la calidad y el audio (se captura con pulse y, si ese ffmpeg no lo soporta, con alsa; si ninguno funciona, se graba sin audio y se avisa), y se pulsa
   INICIAR: ffmpeg graba en segundo plano mientras se juega. Al volver a abrir el port se ve el tiempo grabado y se finaliza
   con A. Los vídeos van a /userdata/videos_ffmpeg (\\\\BATOCERA\share\videos_ffmpeg). Se instala en /userdata/system/retroal-grabar-video/.
 - Mapeo de los mandos (palanca = ratón, b/a = clic, y/x = rueda, pageup/pagedown = página,

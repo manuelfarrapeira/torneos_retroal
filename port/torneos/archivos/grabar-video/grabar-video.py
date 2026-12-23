@@ -121,9 +121,18 @@ def juegos_coleccion():
 
 
 # ---------------------------------------------------------------- ffmpeg
+def pantalla_x():
+    """DISPLAY del servidor X: el del entorno o, si falta, el primer socket de /tmp/.X11-unix (Batocera 40 usa :1)."""
+    d = os.environ.get("DISPLAY")
+    if d:
+        return d
+    socks = sorted(glob.glob("/tmp/.X11-unix/X*"))
+    return ":" + os.path.basename(socks[0])[1:] if socks else ":0"
+
+
 def ejecutar(cmd, timeout=10):
     try:
-        env = dict(os.environ, DISPLAY=os.environ.get("DISPLAY") or ":0", XDG_RUNTIME_DIR="/var/run", LC_ALL="C")
+        env = dict(os.environ, DISPLAY=pantalla_x(), XDG_RUNTIME_DIR="/var/run", LC_ALL="C")
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env).stdout or ""
     except Exception:
         return ""
@@ -213,19 +222,37 @@ def geometria():
     return tam, ("%s,%s" % (m.group(1), m.group(2)) if m else "0,0")
 
 
+def probar_audio(formato, entrada):
+    """True si ffmpeg puede abrir esa entrada de audio (captura de prueba de 0,3 s)."""
+    env = dict(os.environ, XDG_RUNTIME_DIR="/var/run", LC_ALL="C")
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", formato, "-i", entrada,
+                            "-t", "0.3", "-f", "null", "-"], capture_output=True, timeout=10, env=env)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
 def fuente_audio():
-    m = re.search(r"^Default Sink: (\S+)", ejecutar(["pactl", "info"]), re.M)
-    return m.group(1) + ".monitor" if m else None
+    """Entrada de audio ('pulse'/'alsa', fuente) del sonido del juego, o None si ninguna funciona.
+    Primero PulseAudio (monitor de la salida por defecto) y, si este ffmpeg no lo soporta o falla, ALSA."""
+    formatos = ejecutar(["ffmpeg", "-hide_banner", "-formats"])
+    if re.search(r"^\s*D\S*\s+pulse\b", formatos, re.M):
+        m = re.search(r"^Default Sink: (\S+)", ejecutar(["pactl", "info"]), re.M)
+        if m and probar_audio("pulse", m.group(1) + ".monitor"):
+            return "pulse", m.group(1) + ".monitor"
+    if re.search(r"^\s*D\S*\s+alsa\b", formatos, re.M) and probar_audio("alsa", "default"):
+        return "alsa", "default"
+    return None
 
 
-def construir_comando(salida, nombre, juego, formato, calidad, con_audio, encoder, dev):
+def construir_comando(salida, nombre, juego, formato, calidad, audio, encoder, dev):
     _, fps, crf, preset = CALIDADES[calidad]
     tam, offset = geometria()
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-probesize", "20M", "-video_size", tam,
-           "-framerate", str(fps), "-thread_queue_size", "1024", "-f", "x11grab", "-i", ":0.0+" + offset]
-    audio = fuente_audio() if con_audio else None
+           "-framerate", str(fps), "-thread_queue_size", "1024", "-f", "x11grab", "-i", (pantalla_x() if "." in pantalla_x() else pantalla_x() + ".0") + "+" + offset]
     if audio:
-        cmd += ["-f", "pulse", "-ac", "2", "-channel_layout", "stereo", "-i", audio]
+        cmd += ["-thread_queue_size", "1024", "-f", audio[0], "-ac", "2", "-channel_layout", "stereo", "-i", audio[1]]
     if encoder == "h264_vaapi":
         cmd += ["-vaapi_device", dev, "-vf", "format=nv12,hwupload", "-c:v", encoder, "-global_quality", str(crf)]
     elif encoder == "h264_nvenc":
@@ -251,12 +278,14 @@ def iniciar_grabacion(nombre, juego, formato, calidad, con_audio):
     except OSError:
         pass
     salida = os.path.join(VIDEOS, nombre_fichero(nombre, juego, formato))
-    env = dict(os.environ, DISPLAY=os.environ.get("DISPLAY") or ":0", XDG_RUNTIME_DIR="/var/run")
+    env = dict(os.environ, DISPLAY=pantalla_x(), XDG_RUNTIME_DIR="/var/run")
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     error = ""
+    audio = fuente_audio() if con_audio else None
+    aviso = "" if audio or not con_audio else "No hay entrada de audio utilizable (ni pulse ni alsa): se graba SIN audio."
     with open(LOG, "w") as log:
         for encoder, dev in detectar_encoders():
-            cmd, _ = construir_comando(salida, nombre, juego, formato, calidad, con_audio, encoder, dev)
+            cmd, _ = construir_comando(salida, nombre, juego, formato, calidad, audio, encoder, dev)
             log.write(" ".join(cmd) + "\n")
             log.flush()
             try:
@@ -267,10 +296,10 @@ def iniciar_grabacion(nombre, juego, formato, calidad, con_audio):
             time.sleep(2)
             if proc.poll() is None:
                 estado = {"pid": proc.pid, "ruta": salida, "nombre": nombre, "juego": juego, "formato": formato,
-                          "inicio": time.time(), "encoder": encoder}
+                          "inicio": time.time(), "encoder": encoder, "audio": audio[0] if audio else ""}
                 with open(ESTADO, "w", encoding="utf-8") as f:
                     json.dump(estado, f)
-                return estado, None
+                return estado, aviso or None
             error = "ffmpeg (%s) no pudo empezar a grabar; se prueba con otro encoder." % encoder
             log.write(error + "\n")
     try:
@@ -282,7 +311,7 @@ def iniciar_grabacion(nombre, juego, formato, calidad, con_audio):
             cola = [l.strip() for l in f.read().splitlines() if l.strip() and not l.startswith("ffmpeg ")][-2:]
     except OSError:
         cola = []
-    return None, "ffmpeg no pudo empezar a grabar con ningún encoder. " + " ".join(cola)
+    return None, "ffmpeg no pudo empezar a grabar. " + " ".join(cola)
 
 
 def leer_estado():
@@ -401,6 +430,7 @@ class App:
         self.mensaje_color = RED
         self.ocupado = ""  # texto mientras un hilo trabaja (iniciando / finalizando)
         self.salir = False
+        self.tras_aviso = None  # acción pendiente hasta que se cierre un aviso
         self.edit = None  # nombre del campo en edición
         self.buf = ""
         self.mayus = True
@@ -691,13 +721,19 @@ class App:
             est, err = iniciar_grabacion(a["nombre"], a["juego"], FORMATOS[a["formato"]], a["calidad"],
                                          a["audio"] == 0)
             self.ocupado = ""
-            if err:
+            if err and not est:
                 self.mensaje, self.mensaje_color = err, RED
-            else:
-                self.est = est
+                return
+            self.est = est
+
+            def seguir():
                 if a["lanzar"] == 0 and a["juego"] in RUTAS:
                     lanzar_juego(RUTAS[a["juego"]], a["parar"] == 0)
                 self.salir = True  # a jugar: ffmpeg sigue grabando solo
+            if err:  # aviso (p. ej. sin audio): se muestra antes de seguir
+                self.mensaje, self.mensaje_color, self.tras_aviso = err, YELLOW, seguir
+            else:
+                seguir()
         threading.Thread(target=trabajo, daemon=True).start()
 
     def accion_parar(self):
@@ -824,11 +860,17 @@ class App:
             if dx:
                 self.lsel = max(0, min(len(self.opciones) - 1, self.lsel + dx * 9))
 
+    def cerrar_mensaje(self):
+        self.mensaje = ""
+        seguir, self.tras_aviso = self.tras_aviso, None
+        if seguir:
+            seguir()
+
     def boton_a(self):
         if self.ocupado:
             return
         if self.mensaje:
-            self.mensaje = ""
+            self.cerrar_mensaje()
         elif self.modo == "form":
             self.aceptar()
         elif self.modo == "teclado":
@@ -844,7 +886,7 @@ class App:
         if self.ocupado:
             return
         if self.mensaje:
-            self.mensaje = ""
+            self.cerrar_mensaje()
         elif self.modo == "lista":
             if self.filtro:
                 self.cambiar_filtro("")
