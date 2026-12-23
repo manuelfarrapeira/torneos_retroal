@@ -198,9 +198,10 @@ if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
-for nombre, desc, imagen, caratula in juegos:
+for orden, (nombre, desc, imagen, caratula) in enumerate(juegos, 1):
     datos = [
         ("name", nombre),
+        ("sortname", f"- {orden} {nombre}"),  # empieza por "-" (arriba en la colección); el primero da la imagen a la carpeta
         ("desc", desc),
         *([("image", imagen), ("thumbnail", caratula), ("boxart", caratula)] if imagen else []),
         ("developer", "Arcades Retroal"),
