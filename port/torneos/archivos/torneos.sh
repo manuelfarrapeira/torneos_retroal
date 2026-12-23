@@ -13,7 +13,7 @@ punteros_evmapy() {
 }
 
 # El sistema Scripts no pasa por emulatorlauncher: hay que arrancar evmapy a mano
-ROM="/userdata/roms/scripts/- WEB TORNEOS - .sh"
+ROM="/userdata/roms/scripts/torneos/- WEB TORNEOS - .sh"
 python3 /userdata/system/retroal-records/evmapy-torneos.py "$ROM" >/tmp/evmapy-torneos.log 2>&1 &
 EVMAPY_PID=$!
 sleep 3

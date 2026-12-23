@@ -24,6 +24,7 @@ CARGAR_DIR=/userdata/system/retroal-cargar-juegos
 GRAB_DIR=/userdata/system/retroal-grabaciones
 RECORDS_DIR=/userdata/system/retroal-records
 PORTS=/userdata/roms/scripts
+TORNEOS_DIR=$PORTS/torneos  # carpeta de Scripts con los lanzadores (las imágenes siguen en $PORTS/images)
 FF_ID=org.mozilla.firefox
 FF_CONFIG=/userdata/saves/flatpak/data/.var/app/$FF_ID/config/mozilla/firefox
 PERFIL=kiosk-torneos
@@ -79,11 +80,11 @@ else
 fi
 
 paso "Copiando script, mapeo de mandos e imágenes"
-mkdir -p "$PORTS/images"
-copiar_texto "$ORIGEN/torneos.sh" "$PORTS/${NOMBRE}.sh"
-chmod 755 "$PORTS/${NOMBRE}.sh"
-copiar_texto "$ORIGEN/torneos.sh.keys" "$PORTS/${NOMBRE}.sh.keys"
-chmod 644 "$PORTS/${NOMBRE}.sh.keys"
+mkdir -p "$PORTS/images" "$TORNEOS_DIR"
+copiar_texto "$ORIGEN/torneos.sh" "$TORNEOS_DIR/${NOMBRE}.sh"
+chmod 755 "$TORNEOS_DIR/${NOMBRE}.sh"
+copiar_texto "$ORIGEN/torneos.sh.keys" "$TORNEOS_DIR/${NOMBRE}.sh.keys"
+chmod 644 "$TORNEOS_DIR/${NOMBRE}.sh.keys"
 cp "$ORIGEN/clasificacion-torneos.jpg" "$ORIGEN/caratula-torneos.jpg" "$PORTS/images/"
 
 paso "Instalando el port \"$NOMBRE2\" (pantalla propia, sin navegador)"
@@ -94,8 +95,8 @@ copiar_texto "$ORIGEN/evmapy-torneos.py" "$RECORDS_DIR/evmapy-torneos.py"
 chmod 755 "$RECORDS_DIR/evmapy-torneos.py"
 mkdir -p "$RECORDS_DIR/iconos"
 cp "$ORIGEN/iconos/"*.png "$RECORDS_DIR/iconos/"
-copiar_texto "$ORIGEN/ultimos-records.sh" "$PORTS/${NOMBRE2}.sh"
-chmod 755 "$PORTS/${NOMBRE2}.sh"
+copiar_texto "$ORIGEN/ultimos-records.sh" "$TORNEOS_DIR/${NOMBRE2}.sh"
+chmod 755 "$TORNEOS_DIR/${NOMBRE2}.sh"
 cp "$ORIGEN/ultimos-records-horizontal.jpeg" "$ORIGEN/ultimos-records-vertical.jpeg" "$PORTS/images/"
 
 paso "Instalando el port \"$NOMBRE3\" (grabaciones de partidas con mpv)"
@@ -108,8 +109,8 @@ chmod 755 "$GRAB_DIR/grabaciones.py"
 copiar_texto "$ORIGEN/grabaciones/mpv-input.conf" "$GRAB_DIR/mpv-input.conf"
 cp "$ORIGEN/grabaciones/iconos/"*.png "$GRAB_DIR/iconos/"
 copiar_dir "$ORIGEN/grabaciones/segno" "$GRAB_DIR/segno"  # generador de QR (puro Python)
-copiar_texto "$ORIGEN/grabaciones/grabaciones.sh" "$PORTS/${NOMBRE3}.sh"
-chmod 755 "$PORTS/${NOMBRE3}.sh"
+copiar_texto "$ORIGEN/grabaciones/grabaciones.sh" "$TORNEOS_DIR/${NOMBRE3}.sh"
+chmod 755 "$TORNEOS_DIR/${NOMBRE3}.sh"
 cp "$ORIGEN/grabaciones/grabaciones-horizontal.jpeg" "$PORTS/images/grabaciones.jpeg"
 cp "$ORIGEN/grabaciones/grabaciones-vertical.jpeg" "$PORTS/images/grabaciones-vertical.jpeg"
 
@@ -119,8 +120,8 @@ copiar_texto "$ORIGEN/cargar-juegos/cargar-juegos.py" "$CARGAR_DIR/cargar-juegos
 chmod 755 "$CARGAR_DIR/cargar-juegos.py"
 mkdir -p "$CARGAR_DIR/iconos"
 cp "$ORIGEN/iconos/"*.png "$CARGAR_DIR/iconos/"
-copiar_texto "$ORIGEN/cargar-juegos/cargar-juegos.sh" "$PORTS/${NOMBRE4}.sh"
-chmod 755 "$PORTS/${NOMBRE4}.sh"
+copiar_texto "$ORIGEN/cargar-juegos/cargar-juegos.sh" "$TORNEOS_DIR/${NOMBRE4}.sh"
+chmod 755 "$TORNEOS_DIR/${NOMBRE4}.sh"
 cp "$ORIGEN/cargar-juegos/cargar-juegos-horizontal.jpeg" "$PORTS/images/cargar-juegos.jpeg"
 cp "$ORIGEN/cargar-juegos/cargar-juegos-vertical.jpeg" "$PORTS/images/cargar-juegos-vertical.jpeg"
 
@@ -133,8 +134,8 @@ chmod 755 "$GRABVID_DIR/grabar-video.py"
 cp "$ORIGEN/iconos/"*.png "$GRABVID_DIR/iconos/"
 cp "$ORIGEN/grabar-video/grabar-video-horizontal.jpeg" "$PORTS/images/grabar-video.jpeg"
 cp "$ORIGEN/grabar-video/grabar-video-vertical.jpeg" "$PORTS/images/grabar-video-vertical.jpeg"
-copiar_texto "$ORIGEN/grabar-video/grabar-video.sh" "$PORTS/${NOMBRE5}.sh"
-chmod 755 "$PORTS/${NOMBRE5}.sh"
+copiar_texto "$ORIGEN/grabar-video/grabar-video.sh" "$TORNEOS_DIR/${NOMBRE5}.sh"
+chmod 755 "$TORNEOS_DIR/${NOMBRE5}.sh"
 
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
@@ -183,15 +184,15 @@ import xml.etree.ElementTree as ET
 ruta, nombre1, nombre2, nombre3, nombre4, nombre5 = sys.argv[1:7]
 juegos = [
     (nombre1, "Web oficial de los torneos de Arcades Retroal: consulta las clasificaciones, récords, retos y torneos de los jugadores.",
-     "./images/clasificacion-torneos.jpg", "./images/caratula-torneos.jpg"),
+     "/userdata/roms/scripts/images/clasificacion-torneos.jpg", "/userdata/roms/scripts/images/caratula-torneos.jpg"),
     (nombre2, "Últimos récords de Arcades Retroal: Torneito, Reto y Supertorneos, con la tabla de cada juego.",
-     "./images/ultimos-records-horizontal.jpeg", "./images/ultimos-records-vertical.jpeg"),
+     "/userdata/roms/scripts/images/ultimos-records-horizontal.jpeg", "/userdata/roms/scripts/images/ultimos-records-vertical.jpeg"),
     (nombre3, "Grabaciones de partidas de Arcades Retroal: lista los vídeos con el nombre del juego, una imagen y la fecha, y permite reproducirlos o eliminarlos.",
-     "./images/grabaciones.jpeg", "./images/grabaciones-vertical.jpeg"),
+     "/userdata/roms/scripts/images/grabaciones.jpeg", "/userdata/roms/scripts/images/grabaciones-vertical.jpeg"),
     (nombre4, "Carga juegos nuevos en la colección Torneos: consulta torneos.retroal.es, añade los juegos que tengan ROM en esta Batocera, muestra la lista de los añadidos y de los que ya estaban, y reinicia EmulationStation si hay novedades.",
-     "./images/cargar-juegos.jpeg", "./images/cargar-juegos-vertical.jpeg"),
+     "/userdata/roms/scripts/images/cargar-juegos.jpeg", "/userdata/roms/scripts/images/cargar-juegos-vertical.jpeg"),
     (nombre5, "Graba la pantalla con ffmpeg (MP4): elige el juego de la colección, inicia la grabación antes de jugar y vuelve a abrirlo al terminar para finalizarla. Vídeos en share/videos_ffmpeg.",
-     "./images/grabar-video.jpeg", "./images/grabar-video-vertical.jpeg"),
+     "/userdata/roms/scripts/images/grabar-video.jpeg", "/userdata/roms/scripts/images/grabar-video-vertical.jpeg"),
 ]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
@@ -207,7 +208,7 @@ for nombre, desc, imagen, caratula in juegos:
         ("region", "es"),
         ("lang", "es"),
     ]
-    path = "./" + nombre + ".sh"
+    path = "./torneos/" + nombre + ".sh"
     juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
     if juego is None:
         juego = ET.SubElement(raiz, "game")
@@ -217,6 +218,18 @@ for nombre, desc, imagen, caratula in juegos:
             juego.remove(e)
         ET.SubElement(juego, etiqueta).text = valor
     print("Juego registrado:", path)
+# Carpeta "torneos" en Scripts (EmulationStation la muestra como carpeta que contiene los lanzadores)
+carpeta = next((g for g in raiz.findall("folder") if g.findtext("path") == "./torneos"), None)
+if carpeta is None:
+    carpeta = ET.SubElement(raiz, "folder")
+    ET.SubElement(carpeta, "path").text = "./torneos"
+for etiqueta, valor in (("name", "Torneos"),
+                        ("desc", "Ports de Arcades Retroal: web de torneos, últimos récords, grabaciones, cargar juegos y grabar vídeo."),
+                        ("image", "/userdata/roms/scripts/images/clasificacion-torneos.jpg"), ("thumbnail", "/userdata/roms/scripts/images/caratula-torneos.jpg")):
+    for e in carpeta.findall(etiqueta):
+        carpeta.remove(e)
+    ET.SubElement(carpeta, etiqueta).text = valor
+print("Carpeta registrada: ./torneos")
 ET.indent(arbol, space="\t")
 arbol.write(ruta, encoding="utf-8", xml_declaration=True)
 EOF
@@ -237,7 +250,7 @@ if [ -z "$CFG" ]; then
 fi
 COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
 for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" "$NOMBRE5"; do
-  ENLACE="./roms/scripts/${JUEGO}.sh"
+  ENLACE="./roms/scripts/torneos/${JUEGO}.sh"
   if grep -qxF "$ENLACE" "$CFG"; then
     echo "'$JUEGO' ya estaba en la colección"
   else
