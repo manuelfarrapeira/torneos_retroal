@@ -36,6 +36,7 @@ chmod 755 "$PORTS/${NOMBRE}.sh"
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh.keys" "$PORTS/${NOMBRE}.sh.keys"
 chmod 644 "$PORTS/${NOMBRE}.sh.keys"
 cp "$ORIGEN/roms/ports/images/gestor-perfiles-horizontal.jpeg" "$ORIGEN/roms/ports/images/gestor-perfiles-vertical.jpeg" "$PORTS/images/"
+cp "$ORIGEN/roms/ports/images/gestor-perfiles-logo.png" "$PORTS/images/"
 
 paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
@@ -60,6 +61,7 @@ datos = [
     ("image", "./images/gestor-perfiles-horizontal.jpeg"),
     ("thumbnail", "./images/gestor-perfiles-vertical.jpeg"),
     ("boxart", "./images/gestor-perfiles-vertical.jpeg"),
+    ("marquee", "./images/gestor-perfiles-logo.png"),
     ("developer", "Arcades Retroal"),
     ("releasedate", "20260101T000000"),
     ("region", "es"),
