@@ -177,7 +177,10 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Si EmulationStation está abierto, recargar primero para que guarde sus cambios pendientes
 # y no sobrescriba después lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
-[ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
+# Copias del gamelist en copia_gamelist (dd-mm-yyyy-ssmmhh), máximo 5: al hacer la sexta se borra la más antigua
+COPIAS_GL="$PORTS/copia_gamelist"; mkdir -p "$COPIAS_GL"
+[ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$COPIAS_GL/gamelist-$(date +%d-%m-%Y-%S%M%H).xml"
+ls -1t "$COPIAS_GL"/gamelist-*.xml 2>/dev/null | tail -n +6 | while IFS= read -r f; do rm -f "$f"; done
 python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" "$NOMBRE5" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
