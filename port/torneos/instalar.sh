@@ -225,7 +225,8 @@ if carpeta is None:
     ET.SubElement(carpeta, "path").text = "./torneos"
 for etiqueta, valor in (("name", "Torneos"),
                         ("desc", "Ports de Arcades Retroal: web de torneos, últimos récords, grabaciones, cargar juegos y grabar vídeo."),
-                        ("image", "/userdata/roms/scripts/images/clasificacion-torneos.jpg"), ("thumbnail", "/userdata/roms/scripts/images/caratula-torneos.jpg")):
+                        ("image", "/userdata/roms/scripts/images/clasificacion-torneos.jpg"), ("thumbnail", "/userdata/roms/scripts/images/caratula-torneos.jpg"),
+                        ("boxart", "/userdata/roms/scripts/images/caratula-torneos.jpg")):
     for e in carpeta.findall(etiqueta):
         carpeta.remove(e)
     ET.SubElement(carpeta, etiqueta).text = valor
