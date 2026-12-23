@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Grabaciones de partidas de Batocera (pygame + mpv): lista los vídeos de /userdata/screenshots
-con el nombre del juego, una imagen y la fecha, y los reproduce."""
+"""Grabaciones de partidas de Batocera (pygame + mpv) en dos pestañas: las de RetroArch
+(/userdata/screenshots) y las hechas con el port "Grabar video" (/userdata/videos_ffmpeg).
+Muestra el nombre del juego, una imagen y la fecha, y las reproduce."""
 import glob
 import json
 import os
@@ -19,6 +20,8 @@ from urllib.parse import quote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # segno (generador de QR) va junto al script
 
 VIDEOS_DIR = os.environ.get("RETROAL_VIDEOS_DIR", "/userdata/screenshots")
+FFMPEG_DIR = os.environ.get("RETROAL_VIDEOS_FFMPEG_DIR", "/userdata/videos_ffmpeg")
+TABS = [("RETROARCH", VIDEOS_DIR), ("FFMPEG", FFMPEG_DIR)]
 ROMS_DIR = os.environ.get("RETROAL_ROMS_DIR", "/userdata/roms")
 BASE_DIR = os.environ.get("RETROAL_GRAB_DIR", "/userdata/system/retroal-grabaciones")
 THUMB_DIR = os.path.join(BASE_DIR, "thumbs")
@@ -26,6 +29,7 @@ NAMES_FILE = os.path.join(BASE_DIR, "juegos.json")
 MPV_SOCK = os.path.join(BASE_DIR, "mpv.sock")
 EXTENSIONS = (".mkv", ".mp4", ".avi", ".webm")
 NAME_RE = re.compile(r"^(?P<rom>.+)-(?P<d>\d{6})-(?P<t>\d{6})$")
+FF_RE = re.compile(r"^(?P<nombre>.*?)(?: \((?P<juego>.+)\))? (?P<d>\d{8})-(?P<t>\d{6})$")  # "Nombre (Juego) AAAAMMDD-HHMMSS"
 
 # Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
 BG = (6, 2, 20)
@@ -76,17 +80,34 @@ def parse_video(path):
     return stem, datetime.fromtimestamp(os.path.getmtime(path))
 
 
-def scan_videos():
+def parse_ffmpeg(path):
+    """Devuelve (juego, nombre del vídeo, datetime) de un vídeo hecho con el port Grabar video."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    m = FF_RE.match(stem)
+    if m:
+        try:
+            when = datetime.strptime(m.group("d") + m.group("t"), "%Y%m%d%H%M%S")
+            return m.group("juego") or "Sin juego", m.group("nombre") or stem, when
+        except ValueError:
+            pass
+    return "Sin juego", stem, datetime.fromtimestamp(os.path.getmtime(path))
+
+
+def scan_videos(tab=0):
     items = []
-    for path in glob.glob(os.path.join(VIDEOS_DIR, "*")):
+    for path in glob.glob(os.path.join(TABS[tab][1], "*")):
         if not path.lower().endswith(EXTENSIONS):
             continue
         try:
-            rom, when = parse_video(path)
+            if tab == 1:
+                rom, label, when = parse_ffmpeg(path)
+            else:
+                (rom, when), label = parse_video(path), ""
             size = os.path.getsize(path)
         except OSError:
             continue
-        items.append({"path": path, "rom": rom, "when": when, "size": size, "title": rom, "dur": None})
+        items.append({"path": path, "rom": rom, "when": when, "size": size, "title": rom, "dur": None,
+                      "label": label})
     items.sort(key=lambda i: i["when"], reverse=True)
     return items
 
@@ -119,6 +140,37 @@ def resolve_titles(roms):
                     pending.discard(rom)
         save_json(NAMES_FILE, names)
     return names
+
+
+def resolve_logos(nombres):
+    """Logo (<marquee>) de cada juego buscándolo por su nombre en los gamelist.xml (caché en juegos.json)."""
+    cache = load_json(NAMES_FILE)
+    pending = {n for n in nombres if ("n:" + n) not in cache}
+    if pending:
+        por_nombre = {n.lower(): n for n in pending}
+        for gl in sorted(glob.glob(os.path.join(ROMS_DIR, "*", "gamelist.xml"))):
+            if not por_nombre:
+                break
+            try:
+                root = ET.parse(gl).getroot()
+            except (ET.ParseError, OSError):
+                continue
+            for g in root.iter("game"):
+                clave = (g.findtext("name") or "").strip().lower()
+                if clave not in por_nombre:
+                    continue
+                logo = ""
+                for tag in ("marquee", "wheel", "logo"):
+                    rel = (g.findtext(tag) or "").strip()
+                    cand = os.path.normpath(os.path.join(os.path.dirname(gl), rel)) if rel else ""
+                    if cand and os.path.exists(cand):
+                        logo = cand
+                        break
+                cache["n:" + por_nombre.pop(clave)] = logo
+        for n in pending:
+            cache.setdefault("n:" + n, "")
+        save_json(NAMES_FILE, cache)
+    return {n: cache.get("n:" + n, "") for n in nombres}
 
 
 def probe_duration(path):
@@ -356,6 +408,9 @@ class App:
         self.s = self.h / 1080.0
         self.fonts = {}
         self.items = []
+        self.tab = 0
+        self.gen = 0  # cambia al cambiar de pestaña para descartar el trabajo en segundo plano de la anterior
+        self.tab_rects = {}
         self.thumbs = {}
         self.sel = 0
         self.groups = []
@@ -371,8 +426,10 @@ class App:
         self.playing_title = ""
         self.error_until = 0.0
         self.error_text = ""
-        self.confirm = None  # vídeo pendiente de confirmar su borrado
-        self.confirm_yes = False
+        self.confirm = None  # vídeos pendientes de confirmar su borrado
+        self.confirm_yes = False  # opción activa: False (cancelar), True (eliminar) o "multi" (elegir varios)
+        self.sel_mode = False  # modo de selección múltiple
+        self.marked = set()  # rutas marcadas en el modo de selección
         self.confirm_rects = {}
         self.share = None  # ShareServer activo mientras se muestra el QR
         self.share_item = None
@@ -382,6 +439,13 @@ class App:
         if self.proc or self.share_item or not (0 <= idx < len(self.items)):
             return
         self.share_item = self.items[idx]
+        if self.share_item["path"].lower().endswith(".mp4"):
+            self.share = None
+            self.share_temp = None
+            self.share_rects = {}
+            self._qr = None
+            self.open_share(self.share_item["path"], None)  # ya es mp4: no hay nada que elegir ni convertir
+            return
         self.share = None
         self.share_stage = "choose"  # choose -> (converting) -> qr
         self.share_mp4 = False
@@ -566,26 +630,70 @@ class App:
 
     # --- borrado ---
     def ask_delete(self, idx):
-        if self.proc or not (0 <= idx < len(self.items)):
+        if self.proc or not self.items:
             return
-        self.confirm = self.items[idx]
+        if self.sel_mode:
+            lote = [i for i in self.items if i["path"] in self.marked]
+            if not lote:
+                return
+            self.confirm = lote
+        elif 0 <= idx < len(self.items):
+            self.confirm = [self.items[idx]]
+        else:
+            return
         self.confirm_yes = False  # por seguridad, la opción por defecto es cancelar
 
-    def answer_delete(self, yes):
-        item, self.confirm = self.confirm, None
-        if not (yes and item):
+    def confirm_options(self):
+        return [False, True] if (self.sel_mode or len(self.confirm) > 1) else [False, True, "multi"]
+
+    def confirm_step(self, d):
+        ops = self.confirm_options()
+        i = ops.index(self.confirm_yes) if self.confirm_yes in ops else 0
+        self.confirm_yes = ops[max(0, min(len(ops) - 1, i + d))]
+
+    def toggle_mark(self, idx):
+        if not (0 <= idx < len(self.items)):
             return
-        try:
-            os.remove(item["path"])
-        except OSError as e:
-            self.error_text = "No se pudo eliminar: " + (e.strerror or str(e))
+        path = self.items[idx]["path"]
+        self.marked ^= {path}
+
+    def exit_select(self):
+        self.sel_mode = False
+        self.marked.clear()
+
+    def activate(self, idx):
+        if self.sel_mode:
+            self.toggle_mark(idx)
+        else:
+            self.play(idx)
+
+    def answer_delete(self, key):
+        lote, self.confirm = self.confirm, None
+        if key == "multi":
+            self.sel_mode = True
+            self.marked = {lote[0]["path"]}
+            return
+        if not (key and lote):
+            return
+        borrados, fallos = [], 0
+        for item in lote:
+            try:
+                os.remove(item["path"])
+            except OSError as e:
+                fallos += 1
+                self.error_text = "No se pudo eliminar: " + (e.strerror or str(e))
+                continue
+            borrados.append(item)
+            try:
+                os.remove(thumb_path(item))
+            except OSError:
+                pass
+        if fallos:
             self.error_until = time.time() + 5
-            return
-        try:
-            os.remove(thumb_path(item))
-        except OSError:
-            pass
-        self.set_items([i for i in self.items if i is not item], None)
+        if self.sel_mode:
+            self.exit_select()
+        gone = {id(i) for i in borrados}
+        self.set_items([i for i in self.items if id(i) not in gone], None)
         self.status = "%d grabaciones" % len(self.items)
         self.ensure_visible()
 
@@ -721,31 +829,54 @@ class App:
         if self.loading:
             return
         self.loading = True
-        items = scan_videos()
-        if not os.path.isdir(VIDEOS_DIR):
-            self.status = "No existe " + VIDEOS_DIR
+        items = scan_videos(self.tab)
+        carpeta = TABS[self.tab][1]
+        if not os.path.isdir(carpeta):
+            self.status = "No existe " + carpeta
         else:
             self.status = "%d grabaciones" % len(items)
         keep = self.items[self.sel]["path"] if self.items else None
         self.thumbs.clear()
         self.set_items(items, keep)
-        threading.Thread(target=self._worker, args=(items,), daemon=True).start()
+        threading.Thread(target=self._worker, args=(items, self.gen, self.tab), daemon=True).start()
 
-    def _worker(self, items):
+    def switch_tab(self, d):
+        if self.proc or self.share_item or self.confirm:
+            return
+        self.exit_select()
+        self.tab = (self.tab + d) % len(TABS)
+        self.gen += 1
+        self.loading = False
+        self.sel, self.scroll = 0, 0.0
+        self.hscroll = {}
+        self.items, self.groups = [], []
+        self.reload()
+
+    def _worker(self, items, gen, tab):
         try:
-            names = resolve_titles({it["rom"] for it in items})
-            for it in items:
-                info = names.get(it["rom"])
-                if isinstance(info, dict):
-                    it["title"], it["logo"] = info.get("name") or it["rom"], info.get("logo", "")
+            if tab == 1:
+                logos = resolve_logos({it["rom"] for it in items})
+                for it in items:
+                    it["logo"] = logos.get(it["rom"], "")
+            else:
+                names = resolve_titles({it["rom"] for it in items})
+                for it in items:
+                    info = names.get(it["rom"])
+                    if isinstance(info, dict):
+                        it["title"], it["logo"] = info.get("name") or it["rom"], info.get("logo", "")
+            if gen != self.gen:
+                return
             alive = [i for i in items if i in self.items]
             keep = self.items[self.sel]["path"] if self.items else None
             self.set_items(alive, keep)
             for it in items:
+                if gen != self.gen:
+                    return
                 it["dur"] = probe_duration(it["path"])
                 make_thumb(it)
         finally:
-            self.loading = False
+            if gen == self.gen:
+                self.loading = False
 
     # --- reproducción ---
     def play(self, idx):
@@ -964,6 +1095,18 @@ class App:
         self.update_scroll_limits()
         m, gap, top, bottom, cw, th, ch, logo_h, head_h, block_h = self.geometry()
         self.glow_text("★ ARCADES RETROAL · GRABACIONES ★", 44, YELLOW, MAGENTA, m, int(26 * s))
+        f_tab = self.font(28, True)
+        tw, tx = int(250 * s), self.w - m
+        self.tab_rects = {}
+        for ti in reversed(range(len(TABS))):
+            tx -= tw
+            r = pg.Rect(tx, int(28 * s), tw, int(56 * s))
+            self.tab_rects[ti] = r
+            on = ti == self.tab
+            self.neon_rect(r, PANEL, ACCENT if on else PANEL_BORDER, 4 if on else 2)
+            img = f_tab.render(TABS[ti][0], True, ACCENT if on else MUTED)
+            self.screen.blit(img, img.get_rect(center=r.center))
+            tx -= int(14 * s)
         area = pg.Rect(0, top - int(6 * s), self.w, self.h - top - bottom + int(6 * s))
         self.screen.set_clip(area)
         f_head, f_info = self.font(34, True), self.font(20)
@@ -1001,11 +1144,20 @@ class App:
                 pg.draw.circle(self.screen, col, (cx, cy), rad, int(3 * s))
                 pg.draw.polygon(self.screen, col,
                                 [(cx - rad // 3, cy - rad // 2), (cx - rad // 3, cy + rad // 2), (cx + rad // 2, cy)])
+                if it["path"] in self.marked:
+                    pg.draw.rect(self.screen, (255, 80, 80), r, width=int(6 * s))
+                    mr = int(20 * s)
+                    mx, my = r.right - mr - int(10 * s), r.y + mr + int(10 * s)
+                    pg.draw.circle(self.screen, (255, 80, 80), (mx, my), mr)
+                    pg.draw.lines(self.screen, (0, 0, 0), False,
+                                  [(mx - mr // 2, my), (mx - mr // 6, my + mr // 2), (mx + mr // 2, my - mr // 2)], int(5 * s))
                 ty = r.y + th + int(6 * s)
                 self.screen.blit(f_info.render(it["when"].strftime("%d/%m/%Y  %H:%M"), True, col),
                                  (r.x + int(12 * s), ty))
                 dur = MpvLink.fmt(it["dur"]) if it["dur"] else ""
-                self.screen.blit(f_info.render(dur, True, MUTED), (r.x + int(12 * s), ty + f_info.get_linesize()))
+                linea = (dur + "  " if dur and it.get("label") else dur) + it.get("label", "")
+                self.screen.blit(f_info.render(self.fit(f_info, linea, cw - int(24 * s)), True, MUTED),
+                                 (r.x + int(12 * s), ty + f_info.get_linesize()))
             self.screen.set_clip(area)
             hs = self.hscroll.get(gi, 0)
             ay, aw = by + head_h + th // 2, int(12 * s)
@@ -1023,9 +1175,15 @@ class App:
             bar_y = top + int((view - bar_h) * self.scroll / self.max_scroll)
             pg.draw.rect(self.screen, ACCENT, (self.w - int(14 * s), bar_y, int(6 * s), bar_h), border_radius=3)
         f_foot = self.font(21)
-        self.draw_hints([("updownleftright", "Mover"), ("b", "Reproducir"), ("r", "Eliminar"),
-                         ("y", "Enviar al móvil"), ("a", "Salir"), ("start", "Recargar")], m, self.h - int(44 * s), f_foot)
-        st = f_foot.render(self.status, True, MUTED)
+        if self.sel_mode:
+            self.draw_hints([("updownleftright", "Mover"), ("b", "Marcar/desmarcar"), ("r", "Eliminar marcadas"),
+                             ("a", "Salir de selección")], m, self.h - int(44 * s), f_foot)
+            estado = "%d marcadas" % len(self.marked)
+        else:
+            self.draw_hints([("updownleftright", "Mover"), ("b", "Reproducir"), ("r", "Eliminar"),
+                             ("y", "Enviar al móvil"), ("l", "Pestaña"), ("a", "Salir"), ("start", "Recargar")], m, self.h - int(44 * s), f_foot)
+            estado = self.status
+        st = f_foot.render(estado, True, MUTED)
         self.screen.blit(st, (self.w - m - st.get_width(), self.h - int(40 * s)))
         self.draw_scanlines()
         if self.proc or time.time() < self.error_until:
@@ -1040,26 +1198,37 @@ class App:
         veil = pg.Surface((self.w, self.h), pg.SRCALPHA)
         veil.fill((0, 0, 0, 215))
         self.screen.blit(veil, (0, 0))
-        it = self.confirm
+        lote = self.confirm
+        it = lote[0]
         bw, bh = min(self.w - int(80 * s), int(1000 * s)), int(380 * s)
         box = pg.Rect(0, 0, bw, bh)
         box.center = (self.w // 2, self.h // 2)
         self.neon_rect(box, (8, 4, 26), (255, 70, 90), 4)
         f1, f2, f3 = self.font(40, True), self.font(30), self.font(26)
         y = box.y + int(34 * s)
-        for text, f, c in (("¿Eliminar esta grabación?", f1, TEXT),
-                           (it["title"], f2, ACCENT),
-                           (it["when"].strftime("%d/%m/%Y  %H:%M") + "   ·   " + os.path.basename(it["path"]), f3, MUTED),
-                           ("Esta acción no se puede deshacer.", f3, (255, 120, 120))):
+        if len(lote) == 1:
+            lineas = (("¿Eliminar esta grabación?", f1, TEXT),
+                      (it["title"], f2, ACCENT),
+                      (it["when"].strftime("%d/%m/%Y  %H:%M") + "   ·   " + os.path.basename(it["path"]), f3, MUTED),
+                      ("Esta acción no se puede deshacer.", f3, (255, 120, 120)))
+        else:
+            juegos = len({i["rom"] for i in lote})
+            lineas = (("¿Eliminar %d grabaciones?" % len(lote), f1, TEXT),
+                      ("de %d juego%s" % (juegos, "" if juegos == 1 else "s"), f2, ACCENT),
+                      ("", f3, MUTED),
+                      ("Esta acción no se puede deshacer.", f3, (255, 120, 120)))
+        for text, f, c in lineas:
             img = f.render(self.fit(f, text, bw - int(60 * s)), True, c)
             self.screen.blit(img, (box.centerx - img.get_width() // 2, y))
             y += img.get_height() + int(14 * s)
         self.confirm_rects = {}
-        btn_w, btn_h = int(260 * s), int(70 * s)
+        ops = [(False, "Cancelar", ACCENT), (True, "Eliminar", (255, 80, 80)), ("multi", "Elegir varias", YELLOW)]
+        ops = [o for o in ops if o[0] in self.confirm_options()]
+        btn_w, btn_h, sep = int(260 * s), int(70 * s), int(20 * s)
         by = box.bottom - btn_h - int(30 * s)
-        for key, label, x, color in ((False, "Cancelar", box.centerx - btn_w - int(20 * s), ACCENT),
-                                     (True, "Eliminar", box.centerx + int(20 * s), (255, 80, 80))):
-            r = pg.Rect(x, by, btn_w, btn_h)
+        x0 = box.centerx - (len(ops) * btn_w + (len(ops) - 1) * sep) // 2
+        for n, (key, label, color) in enumerate(ops):
+            r = pg.Rect(x0 + n * (btn_w + sep), by, btn_w, btn_h)
             self.confirm_rects[key] = r
             active = self.confirm_yes == key
             if active:
@@ -1109,6 +1278,8 @@ def main():
         pads.append(j)
 
     app = App(pygame, screen)
+    if "--tab" in args:
+        app.tab = int(args[args.index("--tab") + 1])
     app.reload()
 
     if shot:
@@ -1181,17 +1352,18 @@ def main():
             if app.confirm:
                 if e.type == pygame.KEYDOWN:
                     if e.key in (pygame.K_LEFT, pygame.K_RIGHT):
-                        app.confirm_yes = e.key == pygame.K_RIGHT
+                        app.confirm_step(1 if e.key == pygame.K_RIGHT else -1)
                     elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                         app.answer_delete(app.confirm_yes)
                     elif e.key in (pygame.K_ESCAPE, pygame.K_q):
                         app.answer_delete(False)
                 elif e.type == pygame.JOYHATMOTION:
                     if e.value[0]:
-                        app.confirm_yes = e.value[0] > 0
+                        app.confirm_step(1 if e.value[0] > 0 else -1)
                 elif e.type == pygame.JOYAXISMOTION:
-                    if e.axis == 0 and abs(e.value) > 0.7:
-                        app.confirm_yes = e.value > 0
+                    if e.axis == 0 and abs(e.value) > 0.7 and time.time() - last_axis_nav > 0.25:
+                        last_axis_nav = time.time()
+                        app.confirm_step(1 if e.value > 0 else -1)
                 elif e.type == pygame.JOYBUTTONDOWN:
                     if e.button == 0:
                         app.answer_delete(app.confirm_yes)
@@ -1208,11 +1380,17 @@ def main():
                 continue
             if e.type == pygame.KEYDOWN:
                 if e.key in (pygame.K_ESCAPE, pygame.K_q):
-                    running = False
+                    if app.sel_mode:
+                        app.exit_select()
+                    else:
+                        running = False
+                elif e.key == pygame.K_TAB:
+                    app.switch_tab(-1 if e.mod & pygame.KMOD_SHIFT else 1)
                 elif e.key == pygame.K_DELETE:
                     app.ask_delete(app.sel)
                 elif e.key == pygame.K_m:
-                    app.start_share(app.sel)
+                    if not app.sel_mode:
+                        app.start_share(app.sel)
                 elif e.key == pygame.K_LEFT:
                     app.move(-1, 0)
                 elif e.key == pygame.K_RIGHT:
@@ -1222,7 +1400,7 @@ def main():
                 elif e.key == pygame.K_DOWN:
                     app.move(0, 1)
                 elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                    app.play(app.sel)
+                    app.activate(app.sel)
                 elif e.key == pygame.K_F5:
                     app.reload()
             elif e.type == pygame.JOYHATMOTION:
@@ -1230,13 +1408,21 @@ def main():
                     app.move(e.value[0], -e.value[1])
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
-                    running = False
+                    if app.sel_mode:
+                        app.exit_select()
+                    else:
+                        running = False
                 elif e.button == 0:
-                    app.play(app.sel)
+                    app.activate(app.sel)
                 elif e.button == 2:
                     app.ask_delete(app.sel)
                 elif e.button == 3:
-                    app.start_share(app.sel)
+                    if not app.sel_mode:
+                        app.start_share(app.sel)
+                elif e.button in (4, 9):
+                    app.switch_tab(-1)
+                elif e.button in (5, 10):
+                    app.switch_tab(1)
                 elif e.button in (6, 7):
                     app.reload()
             elif e.type == pygame.JOYAXISMOTION:
@@ -1250,10 +1436,15 @@ def main():
                 if i is not None:
                     app.sel = i
             elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                ti = next((k for k, r in app.tab_rects.items() if r.collidepoint(e.pos)), None)
+                if ti is not None:
+                    if ti != app.tab:
+                        app.switch_tab(ti - app.tab)
+                    continue
                 i = app.hover(e.pos)
                 if i is not None:
                     app.sel = i
-                    app.play(i)
+                    app.activate(i)
             elif e.type == pygame.MOUSEWHEEL:
                 if e.x:
                     app.scroll_h(pygame.mouse.get_pos(), e.x * 120 * app.s)

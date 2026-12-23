@@ -7,6 +7,7 @@ DOMINIO_WEB=https://torneos.retroal.es
 #  - "- ULTIMOS RECORDS -" (tablas de Torneito, Reto y Supertorneos, sin navegador)
 #  - "- GRABACIONES -" (partidas grabadas en /userdata/screenshots, reproducidas con mpv)
 #  - "- CARGAR JUEGOS -" (añade a la colección los juegos nuevos publicados en torneos.retroal.es)
+#  - "- GRABAR VIDEO -" (graba la pantalla con ffmpeg en MKV/MP4; vídeos en /userdata/videos_ffmpeg)
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-torneos/instalar.sh
 set -e
@@ -16,6 +17,9 @@ NOMBRE="- WEB TORNEOS - "
 NOMBRE2="- ULTIMOS RECORDS - "
 NOMBRE3="- GRABACIONES - "
 NOMBRE4="- CARGAR JUEGOS - "
+NOMBRE5="- GRABAR VIDEO - "
+GRABVID_DIR=/userdata/system/retroal-grabar-video
+VIDEOS_DIR=/userdata/videos_ffmpeg
 CARGAR_DIR=/userdata/system/retroal-cargar-juegos
 GRAB_DIR=/userdata/system/retroal-grabaciones
 RECORDS_DIR=/userdata/system/retroal-records
@@ -120,6 +124,18 @@ chmod 755 "$PORTS/${NOMBRE4}.sh"
 cp "$ORIGEN/cargar-juegos/cargar-juegos-horizontal.jpeg" "$PORTS/images/cargar-juegos.jpeg"
 cp "$ORIGEN/cargar-juegos/cargar-juegos-vertical.jpeg" "$PORTS/images/cargar-juegos-vertical.jpeg"
 
+paso "Instalando el port \"$NOMBRE5\" (graba la pantalla con ffmpeg)"
+command -v ffmpeg >/dev/null 2>&1 && echo "ffmpeg OK" || echo "AVISO: no se encuentra ffmpeg (viene con Batocera)"
+mkdir -p "$VIDEOS_DIR" && chmod 777 "$VIDEOS_DIR"
+mkdir -p "$GRABVID_DIR/iconos"
+copiar_texto "$ORIGEN/grabar-video/grabar-video.py" "$GRABVID_DIR/grabar-video.py"
+chmod 755 "$GRABVID_DIR/grabar-video.py"
+cp "$ORIGEN/iconos/"*.png "$GRABVID_DIR/iconos/"
+cp "$ORIGEN/grabar-video/grabar-video-horizontal.jpeg" "$PORTS/images/grabar-video.jpeg"
+cp "$ORIGEN/grabar-video/grabar-video-vertical.jpeg" "$PORTS/images/grabar-video-vertical.jpeg"
+copiar_texto "$ORIGEN/grabar-video/grabar-video.sh" "$PORTS/${NOMBRE5}.sh"
+chmod 755 "$PORTS/${NOMBRE5}.sh"
+
 paso "Creando perfil de Firefox '$PERFIL'"
 mkdir -p "$FF_CONFIG/$PERFIL"
 copiar_texto "$ORIGEN/user.js" "$FF_CONFIG/$PERFIL/user.js"
@@ -161,10 +177,10 @@ curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # y no sobrescriba después lo que escribamos.
 if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true; sleep 5; fi
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$PORTS/gamelist.xml.bak-$(date +%Y%m%d%H%M%S)"
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" <<'EOF'
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" "$NOMBRE5" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre1, nombre2, nombre3, nombre4 = sys.argv[1:6]
+ruta, nombre1, nombre2, nombre3, nombre4, nombre5 = sys.argv[1:7]
 juegos = [
     (nombre1, "Web oficial de los torneos de Arcades Retroal: consulta las clasificaciones, récords, retos y torneos de los jugadores.",
      "./images/clasificacion-torneos.jpg", "./images/caratula-torneos.jpg"),
@@ -174,6 +190,8 @@ juegos = [
      "./images/grabaciones.jpeg", "./images/grabaciones-vertical.jpeg"),
     (nombre4, "Carga juegos nuevos en la colección Torneos: consulta torneos.retroal.es, añade los juegos que tengan ROM en esta Batocera, muestra la lista de los añadidos y de los que ya estaban, y reinicia EmulationStation si hay novedades.",
      "./images/cargar-juegos.jpeg", "./images/cargar-juegos-vertical.jpeg"),
+    (nombre5, "Graba la pantalla con ffmpeg (MP4): elige el juego de la colección, inicia la grabación antes de jugar y vuelve a abrirlo al terminar para finalizarla. Vídeos en share/videos_ffmpeg.",
+     "./images/grabar-video.jpeg", "./images/grabar-video-vertical.jpeg"),
 ]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
@@ -183,9 +201,7 @@ for nombre, desc, imagen, caratula in juegos:
     datos = [
         ("name", nombre),
         ("desc", desc),
-        ("image", imagen),
-        ("thumbnail", caratula),
-        ("boxart", caratula),
+        *([("image", imagen), ("thumbnail", caratula), ("boxart", caratula)] if imagen else []),
         ("developer", "Arcades Retroal"),
         ("releasedate", "20260101T000000"),
         ("region", "es"),
@@ -220,7 +236,7 @@ if [ -z "$CFG" ]; then
   echo "Colección creada"
 fi
 COLECCION_REAL=$(basename "$CFG" .cfg); COLECCION_REAL=${COLECCION_REAL#custom-}
-for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4"; do
+for JUEGO in "$NOMBRE" "$NOMBRE2" "$NOMBRE3" "$NOMBRE4" "$NOMBRE5"; do
   ENLACE="./roms/scripts/${JUEGO}.sh"
   if grep -qxF "$ENLACE" "$CFG"; then
     echo "'$JUEGO' ya estaba en la colección"
@@ -384,9 +400,9 @@ fi
 
 echo "Registro de la instalación (ficheros copiados y destinos): $LOG"
 if [ -z "$FALLOS" ]; then
-  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}' y '${NOMBRE4}' en Scripts y en la colección '$COLECCION_REAL'."
+  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}', '${NOMBRE4}' y '${NOMBRE5}' en Scripts y en la colección '$COLECCION_REAL'."
 else
-  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}' y '${NOMBRE4}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
+  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}', '${NOMBRE4}' y '${NOMBRE5}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
 fi
 
 if [ $ES_ACTIVO = 1 ]; then
