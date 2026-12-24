@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>RETROAL TOOLBOX - Arcades Retroal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/vendor/quill.snow.css">
-<link rel="stylesheet" href="assets/css/retro.css?v=12">
+<script>document.write('<link rel="stylesheet" href="assets/css/retro.css?t=' + Date.now() + '">');</script>
+<noscript><link rel="stylesheet" href="assets/css/retro.css"></noscript>
 </head>
 <body>
 <div class="crt"></div>
@@ -92,7 +94,7 @@
       <datalist id="lista-archivos"></datalist>
     </label>
     <label class="solo-elementos">VERSION (V1, V2...)<input id="f-version" maxlength="10" placeholder="V1" pattern="V[0-9]+" title="V seguida de un número, por ejemplo V1"></label>
-    <div class="solo-elementos">
+    <div class="solo-versiones">
       <label>BATOCERA DESDE (ej. 41, vacío = sin mínimo)<input id="f-desde" type="number" min="1" max="999" step="1" placeholder="sin mínimo"></label>
       <label>BATOCERA HASTA (ej. 43, vacío = sin máximo)<input id="f-hasta" type="number" min="1" max="999" step="1" placeholder="sin máximo"></label>
     </div>
@@ -110,6 +112,7 @@
 
 <div id="aviso" class="aviso" hidden></div>
 <script src="assets/vendor/quill.min.js"></script>
-<script src="assets/js/app.js?v=17"></script>
+<!-- El parámetro t evita que el navegador use una copia en caché de app.js/retro.css tras publicar cambios -->
+<script>document.write('<script src="assets/js/app.js?t=' + Date.now() + '"><\/script>');</script>
 </body>
 </html>

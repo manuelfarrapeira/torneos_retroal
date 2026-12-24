@@ -249,7 +249,7 @@
             <div class="resumen-html">${it.resumen_vista ?? esc(it.resumen)}</div>
             <p class="meta">FICHERO: ${esc(it.fichero)}
               ${it.existe ? '<span class="si">[OK]</span>' : '<span class="no">[NO EXISTE EN descargas/' + seccion + ' - no se publica]</span>'}</p>`}
-          ${esTut ? '' : `<p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>`}
+          ${esTut && seccion !== 'avisos' ? '' : `<p class="meta">BATOCERA: ${it.bat_desde || it.bat_hasta ? `${it.bat_desde ? 'desde ' + esc(it.bat_desde) : ''} ${it.bat_hasta ? 'hasta ' + esc(it.bat_hasta) : ''}` : 'todas las versiones'}</p>`}
           <p class="meta">ORDEN: ${it.orden}${seccion === 'avisos' && it.fecha_aviso ? ` · FECHA: ${esc(it.fecha_aviso.split('-').reverse().join('/'))}${it.dias_vigencia ? ` (${it.dias_vigencia} días)` : ''}` : ''}</p>
         </div>
         <div class="acciones-item">
@@ -276,6 +276,7 @@
     $('carpeta').textContent = SECCIONES[seccion].carpeta || '';
     document.querySelectorAll('.solo-elementos').forEach((e) => { e.hidden = esTut; });
     document.querySelectorAll('.solo-tutoriales').forEach((e) => { e.hidden = !esTut; });
+    document.querySelectorAll('.solo-versiones').forEach((e) => { e.hidden = esTut && seccion !== 'avisos'; });
     $('f-fichero').required = !esTut;
     $('f-fecha-aviso').value = it ? (it.fecha_aviso || '') : '';
     $('f-dias').value = it && it.dias_vigencia ? it.dias_vigencia : '';
@@ -405,6 +406,8 @@
       datos.resumen = resumenHtml();
       datos.fichero = $('f-fichero').value;
       datos.version = $('f-version').value;
+    }
+    if (!esVideo(seccion) || seccion === 'avisos') {
       datos.bat_desde = $('f-desde').value;
       datos.bat_hasta = $('f-hasta').value;
     }

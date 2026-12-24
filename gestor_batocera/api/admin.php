@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['descargar']) && !$esTut
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($esTutorial) {
-        $extraCol = $seccion === 'avisos' ? ', fecha_aviso, dias_vigencia' : '';
+        $extraCol = $seccion === 'avisos' ? ', fecha_aviso, dias_vigencia, bat_desde, bat_hasta' : '';
         $filas = $db->query("SELECT id, titulo, enlace, orden, activo$extraCol FROM $seccion ORDER BY orden, id")->fetchAll();
         ok(['items' => $filas]);
     }
@@ -92,6 +92,13 @@ $titulo = trim((string) ($b['titulo'] ?? ''));
 $orden = (int) ($b['orden'] ?? 0);
 if ($titulo === '' || mb_strlen($titulo) > 120) fail('El título es obligatorio (máx. 120 caracteres)');
 
+$desde = trim((string) ($b['bat_desde'] ?? ''));
+$hasta = trim((string) ($b['bat_hasta'] ?? ''));
+foreach ([$desde, $hasta] as $v) {
+    if ($v !== '' && !preg_match('/^[0-9]{1,3}$/', $v)) fail('Las versiones de Batocera deben ser un número (ej. 41)');
+}
+if ($desde !== '' && $hasta !== '' && (int) $desde > (int) $hasta) fail('"Desde" no puede ser mayor que "Hasta"');
+
 if ($esTutorial) {
     $enlace = trim((string) ($b['enlace'] ?? ''));
     $u = parse_url($enlace);
@@ -108,10 +115,10 @@ if ($esTutorial) {
         if ($fecha !== '' && (!$d || $d->format('Y-m-d') !== $fecha)) fail('La fecha del aviso no es válida');
         $dias = trim((string) ($b['dias_vigencia'] ?? ''));
         if ($dias !== '' && !preg_match('/^[0-9]{1,4}$/', $dias)) fail('Los días de vigencia deben ser un número entero (vacío = 0)');
-        array_push($campos, $fecha, (int) $dias);
-        $setExtra = ', fecha_aviso = ?, dias_vigencia = ?';
-        $colExtra = ', fecha_aviso, dias_vigencia';
-        $valExtra = ', ?, ?';
+        array_push($campos, $fecha, (int) $dias, $desde, $hasta);
+        $setExtra = ', fecha_aviso = ?, dias_vigencia = ?, bat_desde = ?, bat_hasta = ?';
+        $colExtra = ', fecha_aviso, dias_vigencia, bat_desde, bat_hasta';
+        $valExtra = ', ?, ?, ?, ?';
     }
     if ($id) {
         $db->prepare("UPDATE $tabla SET titulo = ?, enlace = ?, orden = ?$setExtra WHERE id = ?")->execute([...$campos, $id]);
@@ -127,12 +134,6 @@ if (esHtml($resumen)) $resumen = sanitizarHtml($resumen);
 $fichero = trim((string) ($b['fichero'] ?? ''));
 $version = strtoupper(trim((string) ($b['version'] ?? '')));
 if ($version !== '' && !preg_match('/^V[0-9]{1,8}$/', $version)) fail('La versión debe ser V seguida de un número (ej. V1)');
-$desde = trim((string) ($b['bat_desde'] ?? ''));
-$hasta = trim((string) ($b['bat_hasta'] ?? ''));
-foreach ([$desde, $hasta] as $v) {
-    if ($v !== '' && !preg_match('/^[0-9]{1,3}$/', $v)) fail('Las versiones de Batocera deben ser un número (ej. 41)');
-}
-if ($desde !== '' && $hasta !== '' && (int) $desde > (int) $hasta) fail('"Desde" no puede ser mayor que "Hasta"');
 if (mb_strlen($resumen) > 6000) fail('El resumen es demasiado largo (máx. 6000 caracteres)');
 if ($fichero === '') fail('El nombre del fichero es obligatorio');
 if (!ficheroSeguro($fichero)) fail('Nombre de fichero no válido (sin rutas ni caracteres raros)');

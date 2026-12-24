@@ -41,6 +41,21 @@ q quit
 """
 
 
+def version_batocera():
+    """Versión mayor de Batocera (p. ej. 43) o None si no se puede determinar."""
+    try:
+        with open("/usr/share/batocera/batocera.version", encoding="utf-8") as f:
+            m = re.match(r"\s*(\d+)", f.read())
+        return int(m.group(1)) if m else None
+    except OSError:
+        return None
+
+
+def url_avisos():
+    v = version_batocera()
+    return API_URL + ("?batocera=%d" % v if v is not None else "")
+
+
 def http_get(url, timeout=10):
     req = urllib.request.Request(url, headers={"User-Agent": "batocera-retroal-avisos"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -479,7 +494,7 @@ class App:
 
         def work():
             try:
-                data = json.loads(http_get(API_URL).decode("utf-8"))
+                data = json.loads(http_get(url_avisos()).decode("utf-8"))
                 if not isinstance(data, list):
                     raise ValueError("formato inesperado")
                 self.fetch_result = ("ok", data)

@@ -9,6 +9,7 @@ Uso: aviso_popup.py [--forzar]   (--forzar ignora los avisos ya vistos, solo par
 import json
 import fcntl
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -51,11 +52,23 @@ def esperar_es(max_seg=240):
     return False
 
 
+def version_batocera():
+    """Versión mayor de Batocera (p. ej. 43) o None si no se puede determinar."""
+    try:
+        with open("/usr/share/batocera/batocera.version", encoding="utf-8") as f:
+            m = re.match(r"\s*(\d+)", f.read())
+        return int(m.group(1)) if m else None
+    except OSError:
+        return None
+
+
 def obtener_avisos(intentos=12, espera=10):
+    v = version_batocera()
+    url = API_URL + ("?batocera=%d" % v if v is not None else "")
     # En el arranque la red puede tardar en estar disponible
     for i in range(intentos):
         try:
-            req = urllib.request.Request(API_URL, headers={"User-Agent": "retroal-avisos-popup"})
+            req = urllib.request.Request(url, headers={"User-Agent": "retroal-avisos-popup"})
             with urllib.request.urlopen(req, timeout=10) as r:
                 datos = json.loads(r.read().decode("utf-8"))
             if isinstance(datos, list):

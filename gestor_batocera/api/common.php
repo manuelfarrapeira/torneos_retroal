@@ -95,6 +95,10 @@ function db(): PDO {
     if (!in_array('fecha_aviso', $c, true)) $db->exec('ALTER TABLE avisos ADD COLUMN fecha_aviso TEXT NOT NULL DEFAULT ""');
     // Días de vigencia desde fecha_aviso; vacío = 0
     if (!in_array('dias_vigencia', $c, true)) $db->exec('ALTER TABLE avisos ADD COLUMN dias_vigencia INTEGER NOT NULL DEFAULT 0');
+    // Rango de versiones de Batocera del aviso (vacío = sin límite)
+    foreach (['bat_desde', 'bat_hasta'] as $col) {
+        if (!in_array($col, $c, true)) $db->exec("ALTER TABLE avisos ADD COLUMN $col TEXT NOT NULL DEFAULT ''");
+    }
     // Migración: activo=0 oculta el elemento de la API pública
     foreach (['elementos', 'tutoriales'] as $t) {
         $c = array_column($db->query("PRAGMA table_info($t)")->fetchAll(), 'name');
