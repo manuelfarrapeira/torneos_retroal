@@ -21,6 +21,7 @@ RUTAS_BACKUP=(
     "system/services"
     "system/scripts"
     "saves"
+    "perfiles"
 )
 
 EXCLUSIONES_BACKUP=(
@@ -262,7 +263,8 @@ restaurar_backup_accion() {
     echo -e "${ROJO} Para dejar tu maquina arcade como salio de fabrica, selecciona el backup ARCADES RETROAL${RESET}"
     echo ""
     echo -e "${AMARILLO}Al realizar una restauracion es muy posible que pierdas configuraciones${RESET}"
-    echo -e "${AMARILLO}que hayas creado o modificado, asi como las partidas guardadas que tenias${RESET}"
+    echo -e "${AMARILLO}que hayas creado o modificado, asi como las partidas guardadas y los perfiles${RESET}"
+    echo -e "${AMARILLO}que tenias (los perfiles se dejan exactamente como estaban en el backup)${RESET}"
     echo ""
 
     esperar_enter_15s || return 0
@@ -278,6 +280,10 @@ restaurar_backup_accion() {
         [sS]|[sS][iI])
             echo -en "${CIAN}Restaurando en /userdata${RESET}"
             rm -rf "/userdata/system/configs/lr-mame/custom"
+            # Solo si el backup incluye perfiles: se limpian los actuales para que queden exactamente los del backup
+            if tar -tzf "$ARCHIVO_SELECCIONADO" 2>/dev/null | grep -q '^\(\./\)\?perfiles/'; then
+                rm -rf /userdata/perfiles
+            fi
             tar -xzf "$ARCHIVO_SELECCIONADO" -C /userdata &
             tar_pid=$!
 

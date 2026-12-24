@@ -1,6 +1,6 @@
 PORT "Gestor Backup y Restaurar" PARA BATOCERA (v43)
 ====================================================
-Crea copias de seguridad de la configuración y las partidas guardadas de Batocera, las restaura
+Crea copias de seguridad de la configuración, las partidas guardadas y los perfiles (/userdata/perfiles) de Batocera, las restaura
 o las borra. Las copias se guardan en /userdata/system/retroal/backups.
 
 CONTENIDO
