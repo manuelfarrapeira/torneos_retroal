@@ -1,5 +1,5 @@
 #!/bin/bash
-# Script Unificado Backup / Restaurar / Borrar - ARCADES RETROAL V8
+# Script Unificado Backup / Restaurar / Borrar - ARCADES RETROAL V10
 
 # --- Colores ANSI ---
 ROJO='\033[1;31m'
@@ -10,6 +10,7 @@ RESET='\033[0m'
 
 BACKUP_DIR="/userdata/system/retroal/backups"
 BACKUP_PROTEGIDO="ARCADES RETROAL.tar.gz"
+CLAVE_BORRADO_PROTEGIDO="pedro"
 LETRAS="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 RUTAS_BACKUP=(
@@ -92,9 +93,16 @@ crear_backup() {
         return 1
     }
 
-    local fecha archivo lista_temp ruta tamano tar_pid
-    fecha=$(date +"%Y%m%d_%H%M%S")
-    archivo="$BACKUP_DIR/batocera_43.1_configs_${fecha}.tar.gz"
+    local fecha archivo lista_temp ruta tamano tar_pid primer_backup
+    primer_backup=$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "*.tar.gz" -print -quit)
+
+    if [ -z "$primer_backup" ]; then
+        archivo="$BACKUP_DIR/$BACKUP_PROTEGIDO"
+    else
+        fecha=$(date +"%Y%m%d_%H%M%S")
+        archivo="$BACKUP_DIR/batocera_configs_${fecha}.tar.gz"
+    fi
+
     lista_temp="/tmp/batocera_backup_files.txt"
 
     echo -e "${CIAN}Recopilando rutas de configuracion de Batocera...${RESET}"
@@ -295,15 +303,19 @@ restaurar_backup_accion() {
 borrar_backup_accion() {
     seleccionar_backup "BORRAR" "Elige la letra (A-Z) del backup a borrar o 0 para cancelar: " || return
 
+    local confirma
     if [ "$NOMBRE_SELECCIONADO" = "$BACKUP_PROTEGIDO" ]; then
+        local clave_ingresada=""
         echo ""
-        echo -e "${ROJO}El backup "${BACKUP_PROTEGIDO}" esta protegido y no se puede borrar.${RESET}"
-        echo ""
-        read -r -p "Presiona [Enter] para continuar..."
-        return
+        echo -e "${ROJO}El backup "${BACKUP_PROTEGIDO}" esta protegido.${RESET}"
+        read -r -p "Introduce la clave para desbloquear y presiona ENTER (o pulsa ENTER para cancelar): " clave_ingresada
+        if [ "$clave_ingresada" != "$CLAVE_BORRADO_PROTEGIDO" ]; then
+            echo -e "${AMARILLO}Borrado cancelado.${RESET}"
+            sleep 1
+            return
+        fi
     fi
 
-    local confirma
     echo ""
     echo -e "${ROJO}Vas a eliminar permanentemente: ${BLANCO}${NOMBRE_SELECCIONADO}${RESET}"
     read -r -p "¿Estas seguro de que quieres borrar este backup? (s/N): " confirma
@@ -327,6 +339,7 @@ borrar_backup_accion() {
 
 imprimir_menu_principal() {
     clear
+	echo -e "${CIAN}--------------- GESTOR DE  BACKUPS V10 ---------------${RESET}"
     echo -e "${CIAN}------------------- MENU PRINCIPAL -------------------${RESET}"
     echo -e "  ${AMARILLO}[1]${RESET} ${BLANCO}CREAR BACKUP${RESET}"
     echo -e "  ${AMARILLO}[2]${RESET} ${BLANCO}RESTAURAR BACKUP${RESET}"
@@ -364,13 +377,13 @@ leer_opcion_menu_principal() {
 }
 
 # ==============================================================================
-# --- MENU PRINCIPAL: CREAR / RESTAURAR / BORRAR / SALIR (V8) ---
+# --- MENU PRINCIPAL: CREAR / RESTAURAR / BORRAR / SALIR (V10) ---
 # ==============================================================================
 while true; do
     imprimir_menu_principal
 
     OPCION_PRINCIPAL=""
-    leer_opcion_menu_principal "Elige una opcion [1-4]: " 30
+    leer_opcion_menu_principal "Elige una opcion [1-4] y presiona ENTER: " 30
     rc=$?
 
     if [ "$rc" -eq 2 ]; then
@@ -383,7 +396,7 @@ while true; do
 
     if [ "$rc" -eq 1 ]; then
         imprimir_menu_principal
-        read -r -e -i "$OPCION_PRINCIPAL" -p "Elige una opcion [1-4]: " OPCION_PRINCIPAL
+        read -r -e -i "$OPCION_PRINCIPAL" -p "Elige una opcion [1-4] y presiona ENTER: " OPCION_PRINCIPAL
     fi
 
     case "$OPCION_PRINCIPAL" in
