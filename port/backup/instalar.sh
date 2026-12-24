@@ -1,13 +1,14 @@
 #!/bin/bash
-# Instala el port "Gestor Backup y Restaurar" de Arcades Retroal en Batocera (copias de seguridad
+# Instala el port "00. Gestor Backups" de Arcades Retroal en Batocera (copias de seguridad
 # de la configuración y las partidas guardadas, restauración y borrado de copias).
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-backup/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="- Gestor Backup y Restaurar -"
-TITULO="Gestor Backup y Restaurar"
+NOMBRE="00. Gestor Backups"
+TITULO="00. Gestor Backups"
+NOMBRE_ANTIGUO="- Gestor Backup y Restaurar -"
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
@@ -18,7 +19,8 @@ paso "Instalando el port \"$TITULO\" en Scripts"
 mkdir -p "$PORTS/images" /userdata/system/retroal/backups
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
-cp "$ORIGEN/roms/ports/images/backup-horizontal.png" "$ORIGEN/roms/ports/images/backup-vertical.png" "$PORTS/images/"
+cp "$ORIGEN/roms/ports/images/backup-horizontal.jpeg" "$ORIGEN/roms/ports/images/backup-vertical.jpeg" "$PORTS/images/"
+cp "$ORIGEN/roms/ports/images/backup-logo.png" "$PORTS/images/"
 
 paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
@@ -29,20 +31,26 @@ if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || tr
 COPIAS_GL="$PORTS/copia_gamelist"; mkdir -p "$COPIAS_GL"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$COPIAS_GL/gamelist-$(date +%d-%m-%Y-%S%M%H).xml"
 ls -1t "$COPIAS_GL"/gamelist-*.xml 2>/dev/null | tail -n +6 | while IFS= read -r f; do rm -f "$f"; done
-python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$TITULO" <<'EOF'
+rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh"
+python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$TITULO" "$NOMBRE_ANTIGUO" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre, titulo = sys.argv[1:4]
+ruta, nombre, titulo, antiguo = sys.argv[1:5]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
+# Se elimina la entrada con el nombre anterior del port
+for g in raiz.findall("game"):
+    if g.findtext("path") == "./" + antiguo + ".sh":
+        raiz.remove(g)
 datos = [
     ("name", titulo),
     ("desc", "Crea copias de seguridad de la configuración y las partidas guardadas de Batocera, restáuralas o bórralas."),
-    ("image", "./images/backup-horizontal.png"),
-    ("thumbnail", "./images/backup-vertical.png"),
-    ("boxart", "./images/backup-vertical.png"),
+    ("image", "./images/backup-horizontal.jpeg"),
+    ("thumbnail", "./images/backup-vertical.jpeg"),
+    ("boxart", "./images/backup-vertical.jpeg"),
+    ("marquee", "./images/backup-logo.png"),
     ("developer", "Arcades Retroal"),
     ("releasedate", "20260101T000000"),
     ("region", "es"),

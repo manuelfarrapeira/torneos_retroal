@@ -1,12 +1,12 @@
-PORT "Gestor Backup y Restaurar" PARA BATOCERA (v43)
+PORT "00. Gestor Backups" PARA BATOCERA (v43)
 ====================================================
 Crea copias de seguridad de la configuración, las partidas guardadas y los perfiles (/userdata/perfiles) de Batocera, las restaura
 o las borra. Las copias se guardan en /userdata/system/retroal/backups.
 
 CONTENIDO
   instalar.sh   -> instalador (hace todo lo de abajo)
-  roms\ports\   -> "- Gestor Backup y Restaurar -.sh" e images\
-                   (backup-horizontal.png = fondo, backup-vertical.png = carátula)
+  roms\ports\   -> "00. Gestor Backups.sh" e images\
+                   (backup-horizontal.jpeg = fondo, backup-vertical.jpeg = carátula)
 
 INSTALACIÓN EN UNA BATOCERA NUEVA
 1. Copia esta carpeta completa a /userdata/instalador-backup (por red a \\BATOCERA\share\,
