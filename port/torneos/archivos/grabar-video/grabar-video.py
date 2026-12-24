@@ -46,7 +46,6 @@ CALIDADES = [("Ligera", 25, 35, "ultrafast"), ("Normal", 30, 28, "veryfast"), ("
 AUDIOS = ["Sonido del juego", "Sin audio"]
 LANZAR = ["Sí", "No"]
 PARAR = ["Sí", "No"]
-ULTIMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ultima.json")
 RUTAS = {}  # nombre del juego -> ruta de su ROM, para poder lanzarlo
 FILAS = ["nombre", "juego", "lanzar", "parar", "calidad", "audio", "iniciar"]
 TECLAS = ["1234567890", "QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM-_."]
@@ -120,6 +119,34 @@ def juegos_coleccion():
     return sorted(nombres, key=str.lower)
 
 
+_LOGOS_SISTEMA = {}
+
+
+def logo_juego(nombre):
+    """Ruta del logo (<marquee>) del juego según el gamelist.xml de su sistema, o ''."""
+    ruta = (RUTAS.get(nombre) or "").replace("\\", "/")
+    base = ROMS.replace("\\", "/").rstrip("/") + "/"
+    if not ruta.startswith(base):
+        return ""
+    sistema, _, rel = ruta[len(base):].partition("/")
+    if sistema not in _LOGOS_SISTEMA:
+        mapa, carpeta = {}, os.path.join(ROMS, sistema)
+        try:
+            for g in ET.parse(os.path.join(carpeta, "gamelist.xml")).getroot().findall("game"):
+                rg = (g.findtext("path") or "").replace("\\", "/")
+                rg = rg[2:] if rg.startswith("./") else rg
+                for tag in ("marquee", "wheel", "logo"):
+                    img = (g.findtext(tag) or "").strip()
+                    cand = os.path.normpath(os.path.join(carpeta, img)) if img else ""
+                    if rg and cand and os.path.exists(cand):
+                        mapa[rg.lower()] = cand
+                        break
+        except (OSError, ET.ParseError):
+            pass
+        _LOGOS_SISTEMA[sistema] = mapa
+    return _LOGOS_SISTEMA[sistema].get(rel.lower(), "")
+
+
 # ---------------------------------------------------------------- ffmpeg
 def pantalla_x():
     """DISPLAY del servidor X: el del entorno o, si falta, el primer socket de /tmp/.X11-unix (Batocera 40 usa :1)."""
@@ -177,12 +204,7 @@ def vigilar(ruta, parar):
     est = leer_estado()
     if not est:
         return
-    ruta_video, tam = detener_grabacion(est)
-    try:
-        with open(ULTIMA, "w", encoding="utf-8") as f:
-            json.dump({"ruta": ruta_video, "bytes": tam}, f)
-    except OSError:
-        pass
+    detener_grabacion(est)
 
 
 def limpiar_nombre(texto):
@@ -414,17 +436,6 @@ class App:
         self.est = leer_estado()
         self.modo = "grabando" if self.est else "form"
         self.resultado = None
-        if not self.est and os.path.exists(ULTIMA):  # la grabación se paró sola al cerrar el juego
-            try:
-                with open(ULTIMA, encoding="utf-8") as f:
-                    u = json.load(f)
-                self.resultado, self.modo = (u["ruta"], u["bytes"]), "resultado"
-            except (OSError, ValueError, KeyError):
-                pass
-            try:
-                os.remove(ULTIMA)
-            except OSError:
-                pass
         self.fila = 0
         self.mensaje = ""
         self.mensaje_color = RED
@@ -459,6 +470,22 @@ class App:
                 cache[key] = self.pg.transform.smoothscale(img, (size, size))
             except Exception:
                 cache[key] = None
+        return cache[key]
+
+    def logo(self, nombre, maxw, maxh):
+        cache = self.__dict__.setdefault("_logos", {})
+        key = (nombre, maxw, maxh)
+        if key not in cache:
+            img = None
+            ruta = logo_juego(nombre)
+            if ruta:
+                try:
+                    img = self.pg.image.load(ruta).convert_alpha()
+                    k = min(maxw / img.get_width(), maxh / img.get_height())
+                    img = self.pg.transform.smoothscale(img, (max(1, int(img.get_width() * k)), max(1, int(img.get_height() * k))))
+                except Exception:
+                    img = None
+            cache[key] = img
         return cache[key]
 
     def fit(self, font, text, maxw):
@@ -632,8 +659,13 @@ class App:
             r = self.pg.Rect(x, int(170 * s) + k * (rh + int(8 * s)), pw, rh)
             sel = i == self.lsel
             self.neon_rect(r, YELLOW if sel else PANEL_BORDER, 4 if sel else 2)
-            img = f.render(self.fit(f, etiqueta, pw - int(60 * s)), True, YELLOW if sel else TEXT)
-            self.screen.blit(img, (r.x + int(30 * s), r.centery - img.get_height() // 2))
+            lw = int(220 * s)
+            logo = self.logo(etiqueta, lw, rh - int(12 * s)) if etiqueta in RUTAS else None
+            if logo:
+                self.screen.blit(logo, (r.x + int(20 * s) + (lw - logo.get_width()) // 2, r.centery - logo.get_height() // 2))
+            tx = r.x + int(20 * s) + lw + int(20 * s)
+            img = f.render(self.fit(f, etiqueta, r.right - tx - int(20 * s)), True, YELLOW if sel else TEXT)
+            self.screen.blit(img, (tx, r.centery - img.get_height() // 2))
         self.centrado("%d / %d" % (self.lsel + 1, len(self.opciones)), 24, MUTED, self.h - int(135 * s))
         self.hints([("updown", "Mover"), ("b", "Elegir"), ("y", "Filtrar"),
                     ("a", "Quitar filtro" if self.filtro else "Cancelar")])
