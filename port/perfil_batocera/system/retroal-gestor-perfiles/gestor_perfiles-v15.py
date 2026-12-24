@@ -286,7 +286,7 @@ def obtener_carpetas_sistemas():
         return sistemas
     for nombre in sorted(os.listdir(ROMS_DIR)):
         ruta = os.path.join(ROMS_DIR, nombre)
-        if os.path.isdir(ruta) and nombre not in {"ports", "images", "downloaded_images"}:
+        if os.path.isdir(ruta) and nombre not in {"ports", "scripts", "images", "downloaded_images"}:
             sistemas.append(ruta)
     return sistemas
 
