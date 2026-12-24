@@ -219,13 +219,25 @@ class RangeProxy:
     """YouTube limita a ~350 KB/s las descargas sin rango acotado; este proxy local
     convierte cada petición de mpv en trozos con rango cerrado, que van a toda velocidad."""
 
+    @staticmethod
+    def _size(u):
+        # GET con rango de 1 byte: más fiable que HEAD, que googlevideo rechaza (403) a veces
+        err = None
+        for _ in range(3):
+            try:
+                req = urllib.request.Request(u, headers=dict(UA, Range="bytes=0-0"))
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    return int(r.headers["Content-Range"].split("/")[-1])
+            except Exception as e:
+                err = e
+                time.sleep(0.5)
+        raise err
+
     def __init__(self, urls):
         self.urls = urls
         self.sizes = []
         for u in urls:
-            req = urllib.request.Request(u, method="HEAD", headers=UA)
-            with urllib.request.urlopen(req, timeout=15) as r:
-                self.sizes.append(int(r.headers["Content-Length"]))
+            self.sizes.append(self._size(u))
         proxy = self
 
         class Handler(BaseHTTPRequestHandler):

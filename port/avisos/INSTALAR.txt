@@ -33,7 +33,7 @@ MANDO / TECLADO
 NOTAS
   - POPUP AL ARRANCAR: el instalador activa el servicio "retroal_avisos" (Menú > Ajustes del sistema > Servicios).
     En cada arranque espera a EmulationStation, consulta la API y, si hay avisos vigentes ("vigente": true)
-    que aún no se hayan mostrado, abre un popup con sus títulos (B = cerrar, A = ir a avisos; también con ratón).
+    que aún no se hayan mostrado, abre un popup con sus títulos: hotkey lo cierra y START abre el port Avisos.
     Los ids mostrados se guardan en /userdata/system/retroal-avisos/avisos_vistos.json y no se repiten.
     Para volver a ver los avisos: borrar ese fichero, o probar con
     python3 /userdata/system/retroal-avisos/aviso_popup.py --forzar
