@@ -1,8 +1,8 @@
 BATOCERA MANAGER - NUEVA PESTAÑA PARTIDAS
 
 INSTALACIÓN
-1. Haz una copia de seguridad de /userdata/system/batocera-manager.
-2. Descomprime el contenido de este ZIP en /userdata/system/, conservando la carpeta batocera-manager.
+1. Haz una copia de seguridad de /userdata/system/retroal-batocera-manager.
+2. Descomprime el contenido de este ZIP en /userdata/system/, conservando la carpeta retroal-batocera-manager.
 3. Comprueba que se han sobrescrito server.py, config.py, web/index.html, web/style.css y web/js/app.js, y que se han añadido los nuevos archivos.
 4. Reinicia el servicio desde el menú de Batocera o por SSH:
    /userdata/system/services/grabacion_pantalla stop

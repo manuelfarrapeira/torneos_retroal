@@ -4,7 +4,7 @@
 # BATOCERA MANAGER - USER SERVICE
 # ==========================================
 
-APP_DIR="/userdata/system/batocera-manager"
+APP_DIR="/userdata/system/retroal-batocera-manager"
 SERVER_FILE="$APP_DIR/server.py"
 PID_FILE="$APP_DIR/batocera_manager.pid"
 LOG_FILE="$APP_DIR/logs/server.log"

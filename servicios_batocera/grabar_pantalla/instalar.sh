@@ -7,7 +7,7 @@
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR=/userdata/system/batocera-manager
+APP_DIR=/userdata/system/retroal-batocera-manager
 SERVICES_DIR=/userdata/system/services
 SERVICIO=grabacion_pantalla
 SERVICIO_ANTIGUO=batocera_manager
@@ -16,7 +16,7 @@ paso() { echo; echo "==> $*"; }
 
 paso "Comprobando requisitos"
 command -v python3 >/dev/null 2>&1 && echo "python3 OK" || { echo "ERROR: no se encuentra python3"; exit 1; }
-[ -d "$ORIGEN/system/batocera-manager" ] && [ -f "$ORIGEN/system/services/$SERVICIO" ] \
+[ -d "$ORIGEN/system/retroal-batocera-manager" ] && [ -f "$ORIGEN/system/services/$SERVICIO" ] \
   || { echo "ERROR: faltan los ficheros del servicio en el paquete"; exit 1; }
 
 paso "Parando el servicio si estaba en marcha"
@@ -31,7 +31,7 @@ fi
 
 paso "Copiando la aplicación a $APP_DIR"
 mkdir -p "$APP_DIR"
-cp -r "$ORIGEN/system/batocera-manager/." "$APP_DIR/"
+cp -r "$ORIGEN/system/retroal-batocera-manager/." "$APP_DIR/"
 # Los ficheros de texto se normalizan a LF por si el paquete viene de Windows
 find "$APP_DIR" -type f \( -name '*.py' -o -name '*.js' -o -name '*.html' -o -name '*.css' -o -name '*.json' -o -name '*.txt' \) \
   -not -name 'juegos_catalogo.json' -not -name 'game_session.json' -exec sed -i 's/\r$//' {} +

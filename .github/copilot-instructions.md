@@ -242,12 +242,12 @@ Panel de administración (HTML/JS + API PHP) de descargas, tutoriales y avisos d
 
 Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y
 "Partidas" de torneo. La copia fuente en el repo está en
-`servicios_batocera/grabar_pantalla/system/batocera-manager/` (código) y
+`servicios_batocera/grabar_pantalla/system/retroal-batocera-manager/` (código) y
 `servicios_batocera/grabar_pantalla/system/services/grabacion_pantalla` (script de servicio);
 `servicios_batocera/grabar_pantalla/` es además el paquete instalable (lleva `instalar.sh`
 e `INSTALAR.txt`; se comprime en un `.rar` con la carpeta `grabar_pantalla` y se publica en
 la pestaña Servicios del `gestor_batocera`). En Batocera
-viven en `/userdata/system/batocera-manager/` y
+viven en `/userdata/system/retroal-batocera-manager/` y
 `/userdata/system/services/grabacion_pantalla` (`\\BATOCERA\share\system\...`).
 
 **Regla de trabajo:** cualquier cambio sobre este servicio se hace PRIMERO en `servicios_batocera/grabar_pantalla/` y DESPUÉS se instala en Batocera para probarlo (copiando la carpeta a `/userdata/instalador-grabar_pantalla` y ejecutando su `instalar.sh`, o copiando a SMB `\\BATOCERA\share\system\...`).

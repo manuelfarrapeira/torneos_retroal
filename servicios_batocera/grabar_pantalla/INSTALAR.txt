@@ -5,7 +5,7 @@ Servicio web (Python, puerto 8080) de Batocera para capturas, grabaciones y
 
 Contenido del paquete:
   instalar.sh                       instalador (idempotente)
-  system/batocera-manager/          aplicacion  -> /userdata/system/batocera-manager
+  system/retroal-batocera-manager/          aplicacion  -> /userdata/system/retroal-batocera-manager
   system/services/grabacion_pantalla script del servicio -> /userdata/system/services
 
 Que hace instalar.sh:

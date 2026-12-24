@@ -1,14 +1,14 @@
 #!/bin/bash
-# Instala el port "Gestor de Perfiles" de Arcades Retroal en Batocera (perfiles de usuario con sus
+# Instala el port "Retroal Gestor Perfiles" de Arcades Retroal en Batocera (perfiles de usuario con sus
 # propias partidas, favoritos, colecciones activas y sistemas ocultos; muestra el perfil activo en el tema).
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-perfiles/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="Gestor Perfiles-v15"
-TITULO="Gestor de Perfiles"
-APP_DIR=/userdata/system/gestor-perfiles
+NOMBRE="Retroal Gestor Perfiles"
+TITULO="Retroal Gestor Perfiles"
+APP_DIR=/userdata/system/retroal-gestor-perfiles
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
@@ -23,11 +23,11 @@ command -v rsync >/dev/null 2>&1 && echo "rsync OK" || echo "AVISO: no se encuen
 
 paso "Instalando la aplicación en $APP_DIR"
 mkdir -p "$APP_DIR/avatares" "$APP_DIR/iconos"
-copiar_texto "$ORIGEN/system/gestor-perfiles/gestor_perfiles-v15.py" "$APP_DIR/gestor_perfiles-v15.py"
+copiar_texto "$ORIGEN/system/retroal-gestor-perfiles/gestor_perfiles-v15.py" "$APP_DIR/gestor_perfiles-v15.py"
 chmod 755 "$APP_DIR/gestor_perfiles-v15.py"
-cp "$ORIGEN/system/gestor-perfiles/iconos/"*.png "$APP_DIR/iconos/"
+cp "$ORIGEN/system/retroal-gestor-perfiles/iconos/"*.png "$APP_DIR/iconos/"
 # Avatares incluidos: la app los copia a /userdata/perfiles/imagenes/perfil al arrancar (sin pisar los que existan)
-cp "$ORIGEN/system/gestor-perfiles/avatares/"* "$APP_DIR/avatares/"
+cp "$ORIGEN/system/retroal-gestor-perfiles/avatares/"* "$APP_DIR/avatares/"
 
 paso "Instalando el port \"$TITULO\" en Scripts"
 mkdir -p "$PORTS/images"

@@ -1,4 +1,4 @@
-PORT "Gestor de Perfiles" PARA BATOCERA (v43)
+PORT "Retroal Gestor Perfiles" PARA BATOCERA (v43)
 ============================================
 Permite tener varios perfiles de usuario en la misma Batocera. Al cambiar de perfil se
 guardan y restauran por perfil:
@@ -14,8 +14,8 @@ unos minutos. Cambiar de perfil reinicia EmulationStation.
 
 CONTENIDO
   instalar.sh                    -> instalador (hace todo lo de abajo)
-  system\gestor-perfiles\        -> gestor_perfiles-v15.py, avatares\ (imágenes de perfil) e iconos\ (botones de la leyenda)
-  roms\ports\                    -> "Gestor Perfiles-v15.sh" (+ .keys, mapeo del mando) e images\
+  system\retroal-gestor-perfiles\        -> gestor_perfiles-v15.py, avatares\ (imágenes de perfil) e iconos\ (botones de la leyenda)
+  roms\ports\                    -> "Retroal Gestor Perfiles.sh" (+ .keys, mapeo del mando) e images\
                                     (gestor-perfiles-horizontal.jpeg = fondo, gestor-perfiles-vertical.jpeg = carátula)
 
 INSTALACIÓN EN UNA BATOCERA NUEVA
@@ -31,7 +31,7 @@ INSTALACIÓN EN UNA BATOCERA NUEVA
    Puedes borrar después la carpeta /userdata/instalador-perfiles.
 
 AVATARES
-  Los de la carpeta system\gestor-perfiles\avatares se copian a /userdata/perfiles/imagenes/perfil
+  Los de la carpeta system\retroal-gestor-perfiles\avatares se copian a /userdata/perfiles/imagenes/perfil
   al abrir el gestor. Para añadir más, déjalos en esa carpeta (PNG o JPG, mejor cuadrados) o copia
   imágenes a /userdata/perfiles/imagenes/perfil.
 
