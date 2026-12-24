@@ -1312,6 +1312,9 @@ class GestorPerfiles(Gtk.Window):
         log(f"Borrado confirmado para el perfil '{perfil}'")
         shutil.rmtree(os.path.join(BASE, perfil), ignore_errors=True)
         borrar_gamelists_de_perfil(perfil)
+        cfg = cargar_config()
+        if cfg.pop(perfil, None) is not None:
+            guardar_config(cfg)
         self.construir_menu()
 
     def mostrar_aviso(self, mensaje, segundos=2.5):
