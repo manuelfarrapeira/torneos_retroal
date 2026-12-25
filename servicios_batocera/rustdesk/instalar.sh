@@ -6,8 +6,9 @@
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="Gestor Remoto"
-NOMBRE_ANTIGUO="- CONTROL REMOTO - "
+NOMBRE="Asistencia Remota"
+NOMBRE_ANTIGUO1="- CONTROL REMOTO - "
+NOMBRE_ANTIGUO2="Gestor Remoto"
 APP_DIR=/userdata/system/retroal-rustdesk
 SCRIPTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
