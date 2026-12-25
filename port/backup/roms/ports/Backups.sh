@@ -1,5 +1,5 @@
 #!/bin/bash
-# Script Unificado Backup / Restaurar / Borrar - ARCADES RETROAL V10
+# Script Unificado Backup / Restaurar / Borrar - ARCADES RETROAL V1.0
 
 # --- Colores ANSI ---
 ROJO='\033[1;31m'
@@ -8,7 +8,7 @@ CIAN='\033[1;36m'
 BLANCO='\033[1;37m'
 RESET='\033[0m'
 
-BACKUP_DIR="/userdata/system/retroal/backups"
+BACKUP_DIR="/userdata/system/retroal-backups/"
 BACKUP_PROTEGIDO="ARCADES RETROAL.tar.gz"
 CLAVE_BORRADO_PROTEGIDO="pedro"
 LETRAS="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -345,7 +345,7 @@ borrar_backup_accion() {
 
 imprimir_menu_principal() {
     clear
-	echo -e "${CIAN}--------------- GESTOR DE  BACKUPS V10 ---------------${RESET}"
+	echo -e "${CIAN}--------------- GESTOR DE  BACKUPS V1.0 ---------------${RESET}"
     echo -e "${CIAN}------------------- MENU PRINCIPAL -------------------${RESET}"
     echo -e "  ${AMARILLO}[1]${RESET} ${BLANCO}CREAR BACKUP${RESET}"
     echo -e "  ${AMARILLO}[2]${RESET} ${BLANCO}RESTAURAR BACKUP${RESET}"

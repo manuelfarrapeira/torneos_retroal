@@ -6,9 +6,10 @@
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="00. Gestor Backups"
-TITULO="00. Gestor Backups"
-NOMBRE_ANTIGUO="- Gestor Backup y Restaurar -"
+NOMBRE="Backups"
+TITULO="Backups"
+NOMBRE_ANTIGUO1="- Gestor Backup y Restaurar -"
+NOMBRE_ANTIGUO2="00. Gestor Backups"
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
 
@@ -16,7 +17,7 @@ paso() { echo; echo "==> $*"; }
 copiar_texto() { tr -d '\r' < "$1" > "$2"; }
 
 paso "Instalando el port \"$TITULO\" en Scripts"
-mkdir -p "$PORTS/images" /userdata/system/retroal/backups
+mkdir -p "$PORTS/images" /userdata/system/retroal-backups/
 copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$PORTS/${NOMBRE}.sh"
 chmod 755 "$PORTS/${NOMBRE}.sh"
 cp "$ORIGEN/roms/ports/images/backup-horizontal.jpeg" "$ORIGEN/roms/ports/images/backup-vertical.jpeg" "$PORTS/images/"
@@ -31,7 +32,8 @@ if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || tr
 COPIAS_GL="$PORTS/copia_gamelist"; mkdir -p "$COPIAS_GL"
 [ -f "$PORTS/gamelist.xml" ] && cp "$PORTS/gamelist.xml" "$COPIAS_GL/gamelist-$(date +%d-%m-%Y-%S%M%H).xml"
 ls -1t "$COPIAS_GL"/gamelist-*.xml 2>/dev/null | tail -n +6 | while IFS= read -r f; do rm -f "$f"; done
-rm -f "$PORTS/${NOMBRE_ANTIGUO}.sh"
+rm -f "$PORTS/${NOMBRE_ANTIGUO1}.sh"
+rm -f "$PORTS/${NOMBRE_ANTIGUO2}.sh"
 python3 - "$PORTS/gamelist.xml" "$NOMBRE" "$TITULO" "$NOMBRE_ANTIGUO" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
