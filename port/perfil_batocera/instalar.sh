@@ -1,13 +1,13 @@
 #!/bin/bash
-# Instala el port "Retroal Gestor Perfiles" de Arcades Retroal en Batocera (perfiles de usuario con sus
+# Instala el port "Gestor Perfiles" de Arcades Retroal en Batocera (perfiles de usuario con sus
 # propias partidas, favoritos, colecciones activas y sistemas ocultos; muestra el perfil activo en el tema).
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
 #   bash /userdata/instalador-perfiles/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="Retroal Gestor Perfiles"
-TITULO="Retroal Gestor Perfiles"
+NOMBRE="Gestor Perfiles"
+TITULO="Gestor Perfiles"
 APP_DIR=/userdata/system/retroal-gestor-perfiles
 PORTS=/userdata/roms/scripts
 ES_API=http://127.0.0.1:1234
