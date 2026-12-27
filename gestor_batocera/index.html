@@ -41,6 +41,7 @@
     <option value="servicios">SERVICIOS</option>
     <option value="tutoriales">TUTORIALES</option>
     <option value="avisos">AVISOS</option>
+    <option value="documentacion">DOCUMENTACIÓN</option>
     <option value="toolbox">RETROAL TOOLBOX</option>
     <option value="copias">COPIAS BD</option>
   </select>
@@ -51,9 +52,20 @@
     <button class="tab" role="tab" data-seccion="servicios">SERVICIOS</button>
     <button class="tab" role="tab" data-seccion="tutoriales">TUTORIALES</button>
     <button class="tab" role="tab" data-seccion="avisos">AVISOS</button>
-        <button class="tab" role="tab" data-seccion="toolbox">RETROAL TOOLBOX</button>
+    <button class="tab" role="tab" data-seccion="documentacion">DOCUMENTACIÓN</button>
+    <button class="tab" role="tab" data-seccion="toolbox">RETROAL TOOLBOX</button>
     <button class="tab" role="tab" data-seccion="copias">COPIAS BD</button>
   </nav>
+
+      <section class="panel contenido" id="panel-documentacion" hidden>
+        <div class="barra">
+          <h2>DOCUMENTACIÓN (PDF)</h2>
+          <button class="boton" id="btn-subir-pdf" type="button">+ SUBIR PDF</button>
+        </div>
+        <p class="ayuda">PDFs de descargas/documentacion (máx. 50 MB). Solo los activos aparecen en la API pública. Los PDF subidos por FTP se registran solos como inactivos.</p>
+        <p class="ayuda"><a class="boton chico" href="api/documentacion.php" target="_blank" rel="noopener">VER JSON</a></p>
+        <div id="lista-documentacion"></div>
+      </section>
 
       <section class="panel contenido" id="panel-copias" hidden>
         <div class="barra">
@@ -117,6 +129,22 @@
     <div class="acciones">
       <button class="boton" type="submit">GUARDAR</button>
       <button class="boton gris" type="button" id="btn-cancelar">CANCELAR</button>
+    </div>
+  </form>
+</div>
+
+<div id="modal-doc" class="modal" hidden>
+  <form id="form-doc" class="panel modal-caja">
+    <h2 id="doc-modal-titulo"></h2>
+    <input type="hidden" id="d-id">
+    <label>TITULO<input id="d-titulo" maxlength="120" required></label>
+    <label id="d-pdf-label">PDF (máx. 50 MB)<input id="d-pdf" type="file" accept="application/pdf,.pdf"></label>
+    <label>ORDEN<input id="d-orden" type="number" value="0"></label>
+    <label class="check-activo"><input type="checkbox" id="d-activo" checked> ACTIVO (visible en la API)</label>
+    <p id="doc-error" class="error" role="alert"></p>
+    <div class="acciones">
+      <button class="boton" type="submit" id="d-guardar">GUARDAR</button>
+      <button class="boton gris" type="button" id="d-cancelar">CANCELAR</button>
     </div>
   </form>
 </div>

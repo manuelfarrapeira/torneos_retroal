@@ -7,6 +7,7 @@
     avisos: { titulo: 'AVISOS', carpeta: null, api: 'avisos.php', ayuda: 'Vídeos de YouTube con avisos (título y enlace), con la misma lógica que los tutoriales.' },
     toolbox: { titulo: 'RETROAL TOOLBOX', api: 'info_toolbox.php' },
     copias: { titulo: 'COPIAS BD' },
+    documentacion: { titulo: 'DOCUMENTACIÓN' },
   };
   // Secciones que son solo título + enlace de YouTube (tablas tutoriales y avisos)
   const esVideo = (s) => s === 'tutoriales' || s === 'avisos';
@@ -65,9 +66,11 @@
     $('tabs-select').value = seccion;
     $('panel-toolbox').hidden = seccion !== 'toolbox';
     $('panel-copias').hidden = seccion !== 'copias';
-    $('panel-lista').hidden = seccion === 'toolbox' || seccion === 'copias';
+    $('panel-documentacion').hidden = seccion !== 'documentacion';
+    $('panel-lista').hidden = ['toolbox', 'copias', 'documentacion'].includes(seccion);
     if (seccion === 'toolbox') return cargarToolbox();
     if (seccion === 'copias') return cargarCopias();
+    if (seccion === 'documentacion') return cargarDocumentacion();
     $('titulo-seccion').textContent = cfg.titulo;
     $('ayuda').textContent = cfg.ayuda;
     $('btn-json').href = 'api/' + cfg.api;
@@ -123,6 +126,121 @@
       aviso(e.message, true);
     }
   }
+
+  // Documentación en PDF (descargas/documentacion)
+  let docs = [];
+
+  async function cargarDocumentacion() {
+    try {
+      const r = await api('api/admin.php?seccion=documentacion');
+      docs = r.items;
+      $('lista-documentacion').innerHTML = docs.length ? docs.map((d) => {
+        const f = new Date(d.fecha * 1000).toLocaleString('es-ES');
+        return `
+        <article class="item${d.activo ? '' : ' inactivo'}">
+          <div>
+            <h3>${esc(d.titulo)}</h3>
+            <p class="meta">FICHERO: ${esc(d.fichero)} · ${tamanoCopia(d.tamano)} · ${esc(f)}</p>
+            <p class="meta">ORDEN: ${d.orden}</p>
+          </div>
+          <div class="acciones-item">
+            <label class="check-activo"><input type="checkbox" data-activo-doc="${d.id}" ${d.activo ? 'checked' : ''}> ACTIVO</label>
+            <a class="boton chico" href="api/admin.php?seccion=documentacion&descargar=${d.id}">DESCARGAR</a>
+            <button class="boton chico" data-editar-doc="${d.id}">EDITAR</button>
+            <button class="boton chico rojo" data-borrar-doc="${d.id}">BORRAR</button>
+          </div>
+        </article>`;
+      }).join('') : '<p class="vacio">NO HAY DOCUMENTOS - PULSA + SUBIR PDF</p>';
+    } catch (e) {
+      aviso(e.message, true);
+    }
+  }
+
+  function abrirFormDoc(d) {
+    $('doc-modal-titulo').textContent = d ? 'EDITAR DOCUMENTO' : 'SUBIR DOCUMENTO';
+    $('d-id').value = d ? d.id : '';
+    $('d-titulo').value = d ? d.titulo : '';
+    $('d-pdf').value = '';
+    $('d-pdf-label').hidden = !!d;
+    $('d-orden').value = d ? d.orden : docs.reduce((m, x) => Math.max(m, x.orden), 0) + 1;
+    $('d-activo').checked = d ? !!d.activo : true;
+    $('d-activo').closest('label').hidden = !!d;
+    $('doc-error').textContent = '';
+    $('modal-doc').hidden = false;
+    $('d-titulo').focus();
+  }
+
+  $('btn-subir-pdf').addEventListener('click', () => abrirFormDoc(null));
+  $('d-cancelar').addEventListener('click', () => { $('modal-doc').hidden = true; });
+  $('modal-doc').addEventListener('mousedown', (e) => { if (e.target === $('modal-doc')) $('modal-doc').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('modal-doc').hidden = true; });
+
+  // Al elegir el PDF se propone su nombre como título si aún está vacío
+  $('d-pdf').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f && !$('d-titulo').value.trim()) $('d-titulo').value = f.name.replace(/\.pdf$/i, '');
+  });
+
+  $('form-doc').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('doc-error').textContent = '';
+    const id = $('d-id').value;
+    $('d-guardar').disabled = true;
+    try {
+      if (id) {
+        await api('api/admin.php', { seccion: 'documentacion', accion: 'guardar', id: +id, titulo: $('d-titulo').value, orden: +$('d-orden').value || 0 });
+      } else {
+        const file = $('d-pdf').files[0];
+        if (!file) throw new Error('Selecciona un PDF');
+        const fd = new FormData();
+        fd.append('pdf', file);
+        fd.append('titulo', $('d-titulo').value);
+        fd.append('orden', $('d-orden').value || '0');
+        if ($('d-activo').checked) fd.append('activo', '1');
+        const res = await fetch('api/admin.php?seccion=documentacion&accion=subir', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const json = await res.json().catch(() => ({ error: 'Respuesta no válida del servidor (¿PDF demasiado grande?)' }));
+        if (json.error) {
+          if (json.status === 401) mostrar(false);
+          throw new Error(json.error);
+        }
+      }
+      $('modal-doc').hidden = true;
+      aviso(id ? '✔ GUARDADO' : '✔ PDF SUBIDO');
+      cargarDocumentacion();
+    } catch (err) {
+      $('doc-error').textContent = err.message;
+    } finally {
+      $('d-guardar').disabled = false;
+    }
+  });
+
+  $('lista-documentacion').addEventListener('change', async (e) => {
+    const ch = e.target.closest('[data-activo-doc]');
+    if (!ch) return;
+    try {
+      await api('api/admin.php', { seccion: 'documentacion', accion: 'activar', id: +ch.dataset.activoDoc, activo: ch.checked });
+      cargarDocumentacion();
+    } catch (err) {
+      aviso(err.message, true);
+      cargarDocumentacion();
+    }
+  });
+
+  $('lista-documentacion').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-editar-doc]');
+    if (ed) return abrirFormDoc(docs.find((d) => d.id === +ed.dataset.editarDoc));
+    const bo = e.target.closest('[data-borrar-doc]');
+    if (!bo) return;
+    const d = docs.find((x) => x.id === +bo.dataset.borrarDoc);
+    if (!d || !confirm(`¿Borrar "${d.titulo}" y su PDF (${d.fichero})?`)) return;
+    try {
+      await api('api/admin.php', { seccion: 'documentacion', accion: 'borrar', id: d.id });
+      aviso('✔ DOCUMENTO ELIMINADO');
+      cargarDocumentacion();
+    } catch (err) {
+      aviso(err.message, true);
+    }
+  });
 
   $('btn-copia').addEventListener('click', async () => {
     try {

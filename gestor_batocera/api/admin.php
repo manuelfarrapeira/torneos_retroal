@@ -3,6 +3,8 @@
 //   GET  admin.php?seccion=<ports|scripts|servicios|tutoriales|avisos>  -> lista
 //   POST admin.php {seccion, accion: "guardar", id?, ...campos}       -> crea o edita
 //   POST admin.php {seccion, accion: "borrar", id}                    -> elimina el registro (no el fichero)
+//   documentacion: GET lista los PDF (registrados en BD, sincronizados con descargas/documentacion); POST ?seccion=documentacion&accion=subir
+//   (multipart: pdf, titulo, orden, activo); POST JSON {seccion, accion: "guardar"|"activar"|"borrar", id, ...}; GET ?descargar=<id>
 require __DIR__ . '/common.php';
 requerirLogin();
 
@@ -78,6 +80,95 @@ if ($seccion === 'copias') {
         $items[] = ['fichero' => $f, 'tamano' => filesize($dirCopias . '/' . $f)];
     }
     usort($items, fn($a, $c) => strcmp($c['fichero'], $a['fichero']));
+    ok(['items' => $items]);
+}
+
+// Documentación en PDF: ficheros sueltos en descargas/documentacion (sin base de datos).
+if ($seccion === 'documentacion') {
+    $dirDoc = carpetaDocumentacion();
+    $maxBytes = 50 * 1024 * 1024;
+    $esPdf = fn(string $n): bool => ficheroSeguro($n) && strtolower(pathinfo($n, PATHINFO_EXTENSION)) === 'pdf';
+    $leerDoc = function (int $id) use ($db): array {
+        $st = $db->prepare('SELECT id, titulo, fichero, orden, activo FROM documentacion WHERE id = ?');
+        $st->execute([$id]);
+        $d = $st->fetch();
+        if (!$d) fail('El documento no existe', 404);
+        return $d;
+    };
+    $tituloValido = function () use ($b): string {
+        $t = trim((string) ($_POST['titulo'] ?? $b['titulo'] ?? ''));
+        if ($t === '' || mb_strlen($t) > 120) fail('El título es obligatorio (máx. 120 caracteres)');
+        return $t;
+    };
+    if (isset($_GET['descargar'])) {
+        $d = $leerDoc((int) $_GET['descargar']);
+        if (!$esPdf($d['fichero']) || !is_file($dirDoc . '/' . $d['fichero'])) fail('El fichero no existe en descargas/documentacion', 404);
+        enviarPdf($dirDoc . '/' . $d['fichero']);
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (($_GET['accion'] ?? '') === 'subir') {
+            $titulo = $tituloValido();
+            $orden = (int) ($_POST['orden'] ?? 0);
+            $f = $_FILES['pdf'] ?? null;
+            if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) fail('Selecciona un PDF');
+            if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) fail('El PDF supera el tamaño máximo permitido por el servidor');
+            if ($f['error'] !== UPLOAD_ERR_OK) fail('Error al recibir el fichero (código ' . $f['error'] . ')', 500);
+            if ($f['size'] > $maxBytes) fail('El PDF no puede superar 50 MB');
+            $base = pathinfo((string) $f['name'], PATHINFO_FILENAME);
+            $base = trim(preg_replace('/[^A-Za-z0-9._ ()\-]+/', '_', $base), ' ._-');
+            if ($base === '') fail('Nombre de fichero no válido');
+            $nombre = mb_substr($base, 0, 100) . '.pdf';
+            if (!$esPdf($nombre)) fail('Nombre de fichero no válido');
+            if (strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION)) !== 'pdf' || file_get_contents($f['tmp_name'], false, null, 0, 5) !== '%PDF-') fail('El fichero no es un PDF válido');
+            if (!is_dir($dirDoc) && !mkdir($dirDoc, 0775, true)) fail('No se pudo crear descargas/documentacion', 500);
+            if (is_file($dirDoc . '/' . $nombre)) fail("Ya existe un documento llamado '$nombre' (bórralo antes o renombra el PDF)");
+            if (!move_uploaded_file($f['tmp_name'], $dirDoc . '/' . $nombre)) fail('No se pudo guardar el PDF', 500);
+            $db->prepare('INSERT OR REPLACE INTO documentacion (titulo, fichero, orden, activo) VALUES (?, ?, ?, ?)')
+               ->execute([$titulo, $nombre, $orden, empty($_POST['activo']) ? 0 : 1]);
+            ok(['ok' => true, 'fichero' => $nombre, 'id' => (int) $db->lastInsertId()]);
+        }
+        $acc = $b['accion'] ?? '';
+        $id = (int) ($b['id'] ?? 0);
+        if ($acc === 'guardar') {
+            $leerDoc($id);
+            $db->prepare('UPDATE documentacion SET titulo = ?, orden = ? WHERE id = ?')->execute([$tituloValido(), (int) ($b['orden'] ?? 0), $id]);
+            ok(['ok' => true]);
+        }
+        if ($acc === 'activar') {
+            $leerDoc($id);
+            $db->prepare('UPDATE documentacion SET activo = ? WHERE id = ?')->execute([empty($b['activo']) ? 0 : 1, $id]);
+            ok(['ok' => true]);
+        }
+        if ($acc === 'borrar') {
+            $d = $leerDoc($id);
+            $ruta = $dirDoc . '/' . $d['fichero'];
+            if ($esPdf($d['fichero']) && is_file($ruta) && !unlink($ruta)) fail('No se pudo borrar el fichero', 500);
+            $db->prepare('DELETE FROM documentacion WHERE id = ?')->execute([$id]);
+            ok(['ok' => true]);
+        }
+        fail('Acción no válida');
+    }
+    // Sincroniza con la carpeta: registra los PDF subidos por FTP y descarta los registros sin fichero
+    $enDisco = [];
+    foreach (is_dir($dirDoc) ? scandir($dirDoc) : [] as $f) {
+        if ($esPdf($f) && is_file($dirDoc . '/' . $f)) $enDisco[$f] = true;
+    }
+    $registrados = [];
+    foreach ($db->query('SELECT id, fichero FROM documentacion')->fetchAll() as $r) {
+        if (isset($enDisco[$r['fichero']])) $registrados[$r['fichero']] = true;
+        else $db->prepare('DELETE FROM documentacion WHERE id = ?')->execute([$r['id']]);
+    }
+    $siguiente = (int) $db->query('SELECT COALESCE(MAX(orden), 0) FROM documentacion')->fetchColumn();
+    foreach (array_keys($enDisco) as $f) {
+        if (isset($registrados[$f])) continue;
+        $db->prepare('INSERT INTO documentacion (titulo, fichero, orden, activo) VALUES (?, ?, ?, 0)')->execute([pathinfo($f, PATHINFO_FILENAME), $f, ++$siguiente]);
+    }
+    $items = $db->query('SELECT id, titulo, fichero, orden, activo FROM documentacion ORDER BY orden, id')->fetchAll();
+    foreach ($items as &$it) {
+        $it['tamano'] = filesize($dirDoc . '/' . $it['fichero']);
+        $it['fecha'] = filemtime($dirDoc . '/' . $it['fichero']);
+        $it['activo'] = (int) $it['activo'];
+    }
     ok(['items' => $items]);
 }
 

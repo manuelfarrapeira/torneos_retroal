@@ -86,6 +86,14 @@ function db(): PDO {
         activo INTEGER NOT NULL DEFAULT 1,
         creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )');
+    $db->exec('CREATE TABLE IF NOT EXISTS documentacion (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        fichero TEXT NOT NULL UNIQUE,
+        orden INTEGER NOT NULL DEFAULT 0,
+        activo INTEGER NOT NULL DEFAULT 1,
+        creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )');
     $db->exec('CREATE TABLE IF NOT EXISTS ajustes (
         clave TEXT PRIMARY KEY,
         valor TEXT NOT NULL DEFAULT ""
@@ -172,6 +180,21 @@ function carpetaDescargas(string $seccion): ?string {
     if (!in_array($seccion, SECCIONES, true)) return null;
     $dir = realpath(__DIR__ . '/../descargas/' . $seccion);
     return $dir !== false ? $dir : null;
+}
+
+// Carpeta de los PDF de documentación (puede no existir todavía).
+function carpetaDocumentacion(): string {
+    return __DIR__ . '/../descargas/documentacion';
+}
+
+// Sirve un PDF como descarga (nombre de fichero ya validado).
+function enviarPdf(string $ruta): void {
+    header_remove('Content-Type');
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="' . basename($ruta) . '"');
+    header('Content-Length: ' . filesize($ruta));
+    readfile($ruta);
+    exit;
 }
 
 // Nombre de fichero seguro: sin rutas, sin ".." y sin ficheros ocultos.
