@@ -184,8 +184,8 @@ ni se despliegan con `deploy.ps1`.
   (vídeo de YouTube) y Firefox flatpak (modo kiosk). Los scripts `.sh` deben
   tener saltos de línea Linux (LF) y permisos `chmod +x`.
 
-### `port/ayuda/` — instalador de los ports "Tutoriales" y "Avisos" (sistema Ayuda)
-Un único instalador (instalar.sh) instala dos ports independientes en el sistema Ayuda: Tutoriales (system/retroal-tutoriales/) y Avisos (system/retroal-avisos/ + servicio system/services/retroal_avisos con popup al arrancar). Las antiguas carpetas port/tutoriales y port/avisos ya no existen.
+### `port/ayuda/` — instalador de los ports "Tutoriales", "Avisos", "Documentación" y "Asistencia Remota" (sistema Ayuda)
+Un único instalador (instalar.sh) instala cuatro ports independientes en el sistema Ayuda: Tutoriales (system/retroal-tutoriales/), Avisos (system/retroal-avisos/ + servicio system/services/retroal_avisos con popup al arrancar), Documentación (system/retroal-documentacion/documentacion.py: lista los PDF activos de `https://toolbox.retroal.com/api/documentacion.php`, al abrir uno lo descarga SIEMPRE a un directorio temporal (para ver la última versión), lo abre con `retroal-ayuda/visor_pdf.py` y lo borra al cerrar; no guarda nada y requiere internet; lanzador `Documentacion.sh`, nombre visible "Documentación") y Asistencia Remota (system/retroal-rustdesk/, RustDesk). Las antiguas carpetas port/tutoriales, port/avisos y servicios_batocera/rustdesk ya no existen.
 
 Lista los vídeos tutoriales con miniaturas y los reproduce en streaming
 (720p máx., sin descargarlos), sin navegador. Instalación: ver la nota común más abajo.

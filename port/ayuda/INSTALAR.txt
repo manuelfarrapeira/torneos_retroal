@@ -15,7 +15,8 @@ CONTENIDO
   system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba), visor_pdf.py y arte del tema
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
   system\retroal-rustdesk\     -> rustdesk.py (Asistencia Remota: instala RustDesk, muestra ID y contraseña y los regenera) e iconos
-  roms\ports\                  -> Tutoriales.sh, Avisos.sh y Asistencia Remota.sh con sus imágenes (images\). Asistencia Remota se retira del sistema Scripts si estaba allí
+  roms\ports\                  -> Tutoriales.sh, Avisos.sh, Documentacion.sh y Asistencia Remota.sh con sus imágenes (images\). Asistencia Remota se retira del sistema Scripts si estaba allí
+  system\retroal-documentacion\ -> documentacion.py (lista los PDF de la API https://toolbox.retroal.com/api/documentacion.php, al abrir uno lo descarga siempre a un directorio temporal, lo abre con el visor de retroal-ayuda\visor_pdf.py y lo borra al cerrar; requiere internet) e iconos
 
 INSTALACIÓN EN UNA BATOCERA NUEVA
 1. Copia esta carpeta completa a /userdata/instalador-ayuda (por red a \\BATOCERA\share\,

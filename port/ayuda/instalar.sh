@@ -38,6 +38,14 @@ copiar_texto "$ORIGEN/system/retroal-avisos/aviso_popup.py" "$APP_DIR/aviso_popu
 chmod 755 "$APP_DIR/avisos.py" "$APP_DIR/aviso_popup.py"
 cp "$ORIGEN/system/retroal-avisos/iconos/"*.png "$APP_DIR/iconos/"
 
+paso "Instalando la aplicación Documentación en /userdata/system/retroal-documentacion"
+APP_DIR=/userdata/system/retroal-documentacion
+mkdir -p "$APP_DIR/iconos"
+copiar_texto "$ORIGEN/system/retroal-documentacion/documentacion.py" "$APP_DIR/documentacion.py"
+chmod 755 "$APP_DIR/documentacion.py"
+cp "$ORIGEN/system/retroal-documentacion/iconos/"*.png "$APP_DIR/iconos/"
+command -v pdftoppm >/dev/null 2>&1 && echo "pdftoppm OK" || echo "AVISO: no se encuentra 'pdftoppm' (lo necesita el visor de PDF)"
+
 paso "Instalando la aplicación Asistencia Remota (RustDesk) en /userdata/system/retroal-rustdesk"
 APP_DIR=/userdata/system/retroal-rustdesk
 mkdir -p "$APP_DIR/iconos"
@@ -150,7 +158,7 @@ else
   echo "El tema 00-RETROAL-THEME no está instalado: no se añade el arte"
 fi
 
-paso "Instalando los ports Tutoriales, Avisos y Asistencia Remota en Ayuda"
+paso "Instalando los ports Tutoriales, Avisos, Documentación y Asistencia Remota en Ayuda"
 mkdir -p "$AYUDA/images"
 # Asistencia Remota vivía en Scripts: se retira de allí (fichero y entrada del gamelist) para que solo salga en Ayuda
 rm -f "/userdata/roms/scripts/Asistencia Remota.sh" "/userdata/roms/scripts/Asistencia Remota.sh.keys"
@@ -169,7 +177,7 @@ except Exception as e:
     print("AVISO: no se pudo limpiar el gamelist de Scripts:", e)
 PYEOF
 fi
-for nombre in Tutoriales Avisos "Asistencia Remota"; do
+for nombre in Tutoriales Avisos Documentacion "Asistencia Remota"; do
   copiar_texto "$ORIGEN/roms/ports/${nombre}.sh" "$AYUDA/${nombre}.sh"
   chmod 755 "$AYUDA/${nombre}.sh"
   minus="$(echo "$nombre" | tr 'A-Z' 'a-z')"
@@ -199,12 +207,15 @@ PORTS = [
     ("Tutoriales", "tutoriales",
      "Vídeos tutoriales de Arcades Retroal: controles, puesta en marcha, Wi-Fi, actualizaciones y más. Se reproducen directamente, sin navegador."),
     ("Avisos", "avisos", "Vídeos de avisos de Arcades Retroal. Se reproducen directamente, sin navegador."),
+    ("Documentacion", "documentacion",
+     "Manuales y guías de Arcades Retroal en PDF: se descargan desde internet cada vez que se abren (siempre la última versión, no se guardan) y se leen con el mando."),
     ("Asistencia Remota", "rustdesk",
      "Control remoto de esta Batocera con RustDesk: instala RustDesk, muestra el ID y la contraseña y permite regenerarlos."),
 ]
+NOMBRES = {"Documentacion": "Documentación"}
 for nombre, clave, desc in PORTS:
     datos = [
-        ("name", nombre),
+        ("name", NOMBRES.get(nombre, nombre)),
         ("desc", desc),
         ("image", "./images/%s.jpeg" % clave),
         ("thumbnail", "./images/%s-vertical.jpeg" % clave),
@@ -234,7 +245,7 @@ if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
-paso "Instalación completada. Busca 'Tutoriales', 'Avisos' y 'Asistencia Remota' en el sistema Ayuda (si no aparecen: Menú > Ajustes de juego > Actualizar listas de juegos)."
+paso "Instalación completada. Busca 'Tutoriales', 'Avisos', 'Documentación' y 'Asistencia Remota' en el sistema Ayuda (si no aparecen: Menú > Ajustes de juego > Actualizar listas de juegos)."
 
 # Si se copió a /userdata/instalador-* (instalación manual), el instalador ya no hace falta: se elimina
 # (con la ToolBox se descomprime en una carpeta temporal que la propia ToolBox borra).
