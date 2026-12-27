@@ -1,0 +1,47 @@
+PORT "Ayuda" PARA BATOCERA (v43)
+=================================
+Instala en el sistema Ayuda de Batocera los ports "Tutoriales", "Avisos" y "Asistencia Remota" de Arcades Retroal. Tutoriales y Avisos muestran
+su lista de vídeos de YouTube con miniaturas y los reproducen sin navegador (pygame + mpv + yt-dlp):
+  - Tutoriales: controles, puesta en marcha, Wi-Fi, actualizaciones...
+  - Avisos: los que se gestionan en la pestaña AVISOS del gestor_batocera (https://toolbox.retroal.com/api/avisos.php).
+Además instala el servicio "retroal_avisos", que al arrancar muestra un popup con los avisos nuevos.
+Requiere internet. Los vídeos se reproducen en streaming, no se guardan.
+
+CONTENIDO
+  instalar.sh                  -> instalador (hace todo lo de abajo)
+  system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf, iconos
+  system\retroal-avisos\       -> avisos.py, aviso_popup.py (popup de avisos nuevos), mpv-input.conf, iconos
+  system\services\             -> retroal_avisos (servicio de Batocera que lanza el popup al arrancar)
+  system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba), visor_pdf.py y arte del tema
+  system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
+  system\retroal-rustdesk\     -> rustdesk.py (Asistencia Remota: instala RustDesk, muestra ID y contraseña y los regenera) e iconos
+  roms\ports\                  -> Tutoriales.sh, Avisos.sh y Asistencia Remota.sh con sus imágenes (images\). Asistencia Remota se retira del sistema Scripts si estaba allí
+
+INSTALACIÓN EN UNA BATOCERA NUEVA
+1. Copia esta carpeta completa a /userdata/instalador-ayuda (por red a \\BATOCERA\share\,
+   o con un pendrive desde el gestor de archivos de Batocera, F1).
+2. En Batocera pulsa F1 > Herramientas > Abrir terminal y ejecuta:
+     bash /userdata/instalador-ayuda/instalar.sh
+   Si da error de saltos de línea: sed -i 's/\r$//' /userdata/instalador-ayuda/instalar.sh
+3. El instalador copia las dos aplicaciones a /userdata/system/retroal-tutoriales y retroal-avisos, yt-dlp y deno a
+   /userdata/system/bin, los dos ports y sus imágenes al sistema Ayuda (/userdata/roms/ayuda), los registra en su
+   gamelist.xml (con copia en copia_gamelist, sin pisar lo que ya exista), prepara el sistema Ayuda para ejecutar .sh
+   (copia .bak-ayuda), activa el servicio del popup y reinicia EmulationStation. Se puede ejecutar varias veces.
+4. Al terminar, el instalador elimina la carpeta /userdata/instalador-ayuda.
+5. Si los ports no aparecen: Menú > Ajustes de juego > Actualizar listas de juegos.
+MANDO / TECLADO
+  Lista: D-pad/stick/ratón mover, A o clic = reproducir, B = salir, START/SELECT = recargar.
+  Vídeo: A/START pausa, stick izq/der o D-pad ±10 s, botón R (-60 s) / botón L (+60 s), stick arriba/abajo
+         o D-pad volumen, B/SELECT = cerrar vídeo.
+
+NOTAS
+  - POPUP AL ARRANCAR: el instalador activa el servicio "retroal_avisos" (Menú > Ajustes del sistema > Servicios).
+    En cada arranque espera a EmulationStation, consulta la API y, si hay avisos vigentes ("vigente": true)
+    que aún no se hayan mostrado, abre un popup con sus títulos: hotkey lo cierra y START abre el port Avisos.
+    Los ids mostrados se guardan en /userdata/system/retroal-avisos/avisos_vistos.json y no se repiten.
+    Para volver a ver los avisos: borrar ese fichero, o probar con
+    python3 /userdata/system/retroal-avisos/aviso_popup.py --forzar
+    Registro: /tmp/avisos-popup.log
+  - Si yt-dlp deja de reproducir YouTube, actualízalo: /userdata/system/bin/yt-dlp -U
+  - Las cachés (tutoriales.json, avisos.json y thumbs\) se crean solas en la primera ejecución.
+  - Registro de depuración: /tmp/tut.log y /tmp/avisos.log (se pueden ignorar).

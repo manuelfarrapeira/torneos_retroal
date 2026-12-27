@@ -1,13 +1,11 @@
 #!/bin/bash
-# Instala el port "Avisos" de Arcades Retroal en Batocera (vídeos de YouTube con mpv + yt-dlp).
-# El port se añade al sistema "Ayuda" (junto al PDF de ayuda), no a Scripts ni a una colección propia.
+# Instala en Batocera los ports "Tutoriales", "Avisos" y "Asistencia Remota" (RustDesk) de Arcades Retroal (vídeos de YouTube con mpv + yt-dlp)
+# en el sistema "Ayuda" (junto al PDF de ayuda), más el servicio del popup de avisos al arrancar.
 # Uso (en Batocera, desde un terminal: F1 > Herramientas > Abrir terminal):
-#   bash /userdata/instalador-avisos/instalar.sh
+#   bash /userdata/instalador-ayuda/instalar.sh
 set -e
 
 ORIGEN="$(cd "$(dirname "$0")" && pwd)"
-NOMBRE="Avisos"
-APP_DIR=/userdata/system/retroal-avisos
 BIN_DIR=/userdata/system/bin
 LANZADOR_DIR=/userdata/system/retroal-ayuda
 AYUDA=/userdata/roms/ayuda
@@ -23,15 +21,29 @@ for cmd in python3 mpv; do
 done
 python3 -c "import pygame" 2>/dev/null && echo "pygame OK" || echo "AVISO: python3 no tiene pygame"
 
-paso "Instalando la aplicación en $APP_DIR"
-mkdir -p "$APP_DIR"
+paso "Instalando la aplicación Tutoriales en /userdata/system/retroal-tutoriales"
+APP_DIR=/userdata/system/retroal-tutoriales
+mkdir -p "$APP_DIR/iconos"
+copiar_texto "$ORIGEN/system/retroal-tutoriales/tutoriales.py" "$APP_DIR/tutoriales.py"
+copiar_texto "$ORIGEN/system/retroal-tutoriales/mpv-input.conf" "$APP_DIR/mpv-input.conf"
+chmod 755 "$APP_DIR/tutoriales.py"
+cp "$ORIGEN/system/retroal-tutoriales/iconos/"*.png "$APP_DIR/iconos/"
+
+paso "Instalando la aplicación Avisos en /userdata/system/retroal-avisos"
+APP_DIR=/userdata/system/retroal-avisos
+mkdir -p "$APP_DIR/iconos"
 copiar_texto "$ORIGEN/system/retroal-avisos/avisos.py" "$APP_DIR/avisos.py"
 copiar_texto "$ORIGEN/system/retroal-avisos/mpv-input.conf" "$APP_DIR/mpv-input.conf"
-chmod 755 "$APP_DIR/avisos.py"
-mkdir -p "$APP_DIR/iconos"
-cp "$ORIGEN/system/retroal-avisos/iconos/"*.png "$APP_DIR/iconos/"
 copiar_texto "$ORIGEN/system/retroal-avisos/aviso_popup.py" "$APP_DIR/aviso_popup.py"
-chmod 755 "$APP_DIR/aviso_popup.py"
+chmod 755 "$APP_DIR/avisos.py" "$APP_DIR/aviso_popup.py"
+cp "$ORIGEN/system/retroal-avisos/iconos/"*.png "$APP_DIR/iconos/"
+
+paso "Instalando la aplicación Asistencia Remota (RustDesk) en /userdata/system/retroal-rustdesk"
+APP_DIR=/userdata/system/retroal-rustdesk
+mkdir -p "$APP_DIR/iconos"
+copiar_texto "$ORIGEN/system/retroal-rustdesk/rustdesk.py" "$APP_DIR/rustdesk.py"
+chmod 755 "$APP_DIR/rustdesk.py"
+cp "$ORIGEN/system/retroal-rustdesk/iconos/"*.png "$APP_DIR/iconos/"
 
 paso "Instalando el servicio de avisos al arrancar (popup con los avisos nuevos)"
 SERVICES_DIR=/userdata/system/services
@@ -119,10 +131,18 @@ PYEOF
 # /usr/share está en un overlay: sin guardarlo, el cambio se perdería al reiniciar Batocera
 command -v batocera-save-overlay >/dev/null 2>&1 && batocera-save-overlay >/dev/null 2>&1 && echo "Overlay guardado"
 
-paso "Añadiendo el arte del sistema Ayuda al tema 00-RETROAL-THEME (solo lo que falte)"
+paso "Actualizando el arte del sistema Ayuda en el tema 00-RETROAL-THEME"
 TEMA=/userdata/themes/00-RETROAL-THEME
 if [ -d "$TEMA" ]; then
-  for rel in system/ayuda/background.png art/logos/ayuda.png art/consoles/ayuda.png; do
+  # El fondo se actualiza siempre (con copia .bak si es distinto); el resto solo si falta
+  REL=system/ayuda/background.png
+  mkdir -p "$(dirname "$TEMA/$REL")"
+  if [ -f "$TEMA/$REL" ] && cmp -s "$ORIGEN/system/retroal-ayuda/tema/$REL" "$TEMA/$REL"; then echo "fondo ya actualizado"
+  else
+    [ -f "$TEMA/$REL" ] && [ ! -f "$TEMA/$REL.bak" ] && cp "$TEMA/$REL" "$TEMA/$REL.bak"
+    cp "$ORIGEN/system/retroal-ayuda/tema/$REL" "$TEMA/$REL" && echo "fondo actualizado"
+  fi
+  for rel in art/logos/ayuda.png art/consoles/ayuda.png; do
     if [ -f "$TEMA/$rel" ]; then echo "ya existe: $rel"
     else mkdir -p "$(dirname "$TEMA/$rel")" && cp "$ORIGEN/system/retroal-ayuda/tema/$rel" "$TEMA/$rel" && echo "creado: $rel"; fi
   done
@@ -130,14 +150,35 @@ else
   echo "El tema 00-RETROAL-THEME no está instalado: no se añade el arte"
 fi
 
-paso "Instalando el port \"$NOMBRE\" en Ayuda"
+paso "Instalando los ports Tutoriales, Avisos y Asistencia Remota en Ayuda"
 mkdir -p "$AYUDA/images"
-copiar_texto "$ORIGEN/roms/ports/${NOMBRE}.sh" "$AYUDA/${NOMBRE}.sh"
-chmod 755 "$AYUDA/${NOMBRE}.sh"
-cp "$ORIGEN/roms/ports/images/avisos.jpeg" "$ORIGEN/roms/ports/images/avisos-vertical.jpeg" "$AYUDA/images/"
-[ -f "$ORIGEN/roms/ports/images/avisos-logo.png" ] && cp "$ORIGEN/roms/ports/images/avisos-logo.png" "$AYUDA/images/"
+# Asistencia Remota vivía en Scripts: se retira de allí (fichero y entrada del gamelist) para que solo salga en Ayuda
+rm -f "/userdata/roms/scripts/Asistencia Remota.sh" "/userdata/roms/scripts/Asistencia Remota.sh.keys"
+if [ -f /userdata/roms/scripts/gamelist.xml ]; then
+  python3 - /userdata/roms/scripts/gamelist.xml <<'PYEOF'
+import xml.etree.ElementTree as ET, sys
+ruta = sys.argv[1]
+try:
+    arbol = ET.parse(ruta); raiz = arbol.getroot()
+    viejos = [g for g in raiz.findall("game") if g.findtext("path") == "./Asistencia Remota.sh"]
+    for g in viejos: raiz.remove(g)
+    if viejos:
+        ET.indent(arbol, space="\t"); arbol.write(ruta, encoding="utf-8", xml_declaration=True)
+        print("Entrada antigua de Scripts retirada")
+except Exception as e:
+    print("AVISO: no se pudo limpiar el gamelist de Scripts:", e)
+PYEOF
+fi
+for nombre in Tutoriales Avisos "Asistencia Remota"; do
+  copiar_texto "$ORIGEN/roms/ports/${nombre}.sh" "$AYUDA/${nombre}.sh"
+  chmod 755 "$AYUDA/${nombre}.sh"
+  minus="$(echo "$nombre" | tr 'A-Z' 'a-z')"
+  [ "$nombre" = "Asistencia Remota" ] && minus=rustdesk
+  cp "$ORIGEN/roms/ports/images/${minus}.jpeg" "$ORIGEN/roms/ports/images/${minus}-vertical.jpeg" "$AYUDA/images/"
+  [ -f "$ORIGEN/roms/ports/images/${minus}-logo.png" ] && cp "$ORIGEN/roms/ports/images/${minus}-logo.png" "$AYUDA/images/"
+done
 
-paso "Registrando el juego en el gamelist.xml de Ayuda"
+paso "Registrando los juegos en el gamelist.xml de Ayuda"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
 # Con EmulationStation abierto, se recarga antes para que no sobrescriba lo que escribamos.
@@ -146,38 +187,46 @@ if [ $ES_ACTIVO = 1 ]; then curl -s -m 30 "$ES_API/reloadgames" >/dev/null || tr
 COPIAS_GL="$AYUDA/copia_gamelist"; mkdir -p "$COPIAS_GL"
 [ -f "$AYUDA/gamelist.xml" ] && cp "$AYUDA/gamelist.xml" "$COPIAS_GL/gamelist-$(date +%d-%m-%Y-%S%M%H).xml"
 ls -1t "$COPIAS_GL"/gamelist-*.xml 2>/dev/null | tail -n +6 | while IFS= read -r f; do rm -f "$f"; done
-python3 - "$AYUDA/gamelist.xml" "$NOMBRE" <<'EOF'
+python3 - "$AYUDA/gamelist.xml" <<'EOF'
 import os, sys
 import xml.etree.ElementTree as ET
-ruta, nombre = sys.argv[1:3]
+ruta = sys.argv[1]
 if os.path.exists(ruta):
     arbol = ET.parse(ruta); raiz = arbol.getroot()
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
-datos = [
-    ("name", nombre),
-    ("desc", "Vídeos de avisos de Arcades Retroal. Se reproducen directamente, sin navegador."),
-    ("image", "./images/avisos.jpeg"),
-    ("thumbnail", "./images/avisos-vertical.jpeg"),
-    ("boxart", "./images/avisos-vertical.jpeg"),
-    ("marquee", "./images/avisos-logo.png"),
-    ("developer", "Arcades Retroal"),
-    ("releasedate", "20260101T000000"),
-    ("region", "es"),
-    ("lang", "es"),
+PORTS = [
+    ("Tutoriales", "tutoriales",
+     "Vídeos tutoriales de Arcades Retroal: controles, puesta en marcha, Wi-Fi, actualizaciones y más. Se reproducen directamente, sin navegador."),
+    ("Avisos", "avisos", "Vídeos de avisos de Arcades Retroal. Se reproducen directamente, sin navegador."),
+    ("Asistencia Remota", "rustdesk",
+     "Control remoto de esta Batocera con RustDesk: instala RustDesk, muestra el ID y la contraseña y permite regenerarlos."),
 ]
-path = "./" + nombre + ".sh"
-juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
-if juego is None:
-    juego = ET.SubElement(raiz, "game")
-    ET.SubElement(juego, "path").text = path
-for etiqueta, valor in datos:
-    # No se pisa lo que ya exista (imagen personalizada, contador de partidas...)
-    if juego.find(etiqueta) is None:
-        ET.SubElement(juego, etiqueta).text = valor
+for nombre, clave, desc in PORTS:
+    datos = [
+        ("name", nombre),
+        ("desc", desc),
+        ("image", "./images/%s.jpeg" % clave),
+        ("thumbnail", "./images/%s-vertical.jpeg" % clave),
+        ("boxart", "./images/%s-vertical.jpeg" % clave),
+        ("marquee", "./images/%s-logo.png" % clave),
+        ("developer", "Arcades Retroal"),
+        ("releasedate", "20260101T000000"),
+        ("region", "es"),
+        ("lang", "es"),
+    ]
+    path = "./" + nombre + ".sh"
+    juego = next((g for g in raiz.findall("game") if g.findtext("path") == path), None)
+    if juego is None:
+        juego = ET.SubElement(raiz, "game")
+        ET.SubElement(juego, "path").text = path
+    for etiqueta, valor in datos:
+        # No se pisa lo que ya exista (imagen personalizada, contador de partidas...)
+        if juego.find(etiqueta) is None:
+            ET.SubElement(juego, etiqueta).text = valor
+    print("Juego registrado:", path)
 ET.indent(arbol, space="\t")
 arbol.write(ruta, encoding="utf-8", xml_declaration=True)
-print("Juego registrado:", path)
 EOF
 
 if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
@@ -185,7 +234,7 @@ if [ $ES_ACTIVO = 1 ] && [ -z "$RETROAL_SIN_RECARGA" ]; then
   curl -s -m 30 "$ES_API/reloadgames" >/dev/null || true
 fi
 
-paso "Instalación completada. Busca '${NOMBRE}' en el sistema Ayuda (si no aparece: Menú > Ajustes de juego > Actualizar listas de juegos)."
+paso "Instalación completada. Busca 'Tutoriales', 'Avisos' y 'Asistencia Remota' en el sistema Ayuda (si no aparecen: Menú > Ajustes de juego > Actualizar listas de juegos)."
 
 # Si se copió a /userdata/instalador-* (instalación manual), el instalador ya no hace falta: se elimina
 # (con la ToolBox se descomprime en una carpeta temporal que la propia ToolBox borra).
@@ -209,7 +258,7 @@ if [ $ES_ACTIVO = 1 ]; then
         echo '#!/bin/bash'
         # ES puede reescribir batocera.conf al cerrarse y perder el servicio activado: se reactiva con ES ya parado
         echo 'batocera-services enable retroal_avisos </dev/null >/dev/null 2>&1 || true'
-      } > "$RELEVO_DIR/avisos.sh"
+      } > "$RELEVO_DIR/ayuda.sh"
       # Si este instalador corre dentro de ES, parar ES lo mata a él también: con terminal el
       # relevo va desacoplado (setsid) y sin terminal lo ejecuta el instalador al salir.
       if [ -t 0 ]; then
