@@ -12,7 +12,7 @@ CONTENIDO
   system\retroal-tutoriales\   -> tutoriales.py, mpv-input.conf, iconos
   system\retroal-avisos\       -> avisos.py, aviso_popup.py (popup de avisos nuevos), mpv-input.conf, iconos
   system\services\             -> retroal_avisos (servicio de Batocera que lanza el popup al arrancar)
-  system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba), visor_pdf.py y arte del tema
+  system\retroal-ayuda\        -> lanzar.sh (lanzador del sistema Ayuda: ejecuta los .sh y deja el PDF como estaba), visor_pdf.py y arte del tema (se copia al tema activo de EmulationStation, solo si tiene la estructura de 00-RETROAL-THEME: art/logos y system/infos)
   system\bin\                  -> yt-dlp y deno (deno lo necesita yt-dlp para YouTube); no pisa los ya instalados
   system\retroal-rustdesk\     -> rustdesk.py (Asistencia Remota: instala RustDesk, muestra ID y contraseña y los regenera) e iconos
   roms\ports\                  -> Tutoriales.sh, Avisos.sh, Documentacion.sh y Asistencia Remota.sh con sus imágenes (images\). Asistencia Remota se retira del sistema Scripts si estaba allí

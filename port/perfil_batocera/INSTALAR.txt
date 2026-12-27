@@ -5,8 +5,8 @@ guardan y restauran por perfil:
   - Los gamelist.xml de cada sistema (favoritos, partidas jugadas, última partida...).
   - Las partidas guardadas (/userdata/saves), sin flatpak ni psvita/ux0.
   - Las colecciones activas (automáticas y personalizadas) y los sistemas ocultos.
-Las colecciones .xcc son compartidas. El nombre y el avatar del perfil activo se ven en el tema
-00-RETROAL-THEME (your-nickname.xml / your-logo.png; opción "user-username" en "custom").
+Las colecciones .xcc son compartidas. El nombre y el avatar del perfil activo se ven en el tema activo
+(solo si está en /userdata/themes y usa la estructura de 00-RETROAL-THEME: art/logos y system/infos; your-nickname.xml / your-logo.png; opción "user-username" en "custom").
 Los datos de los perfiles se guardan en /userdata/perfiles.
 
 AVISO: el primer uso copia el estado actual de todos los sistemas al primer perfil y puede tardar

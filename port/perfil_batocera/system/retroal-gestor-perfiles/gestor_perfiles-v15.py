@@ -33,8 +33,6 @@ IMAGENES_FONDO_DIR = os.path.join(BASE, "imagenes", "fondo")
 ACTIVO_FILE = os.path.join(BASE, "activo.txt")
 CONFIG_FILE = os.path.join(BASE, "perfiles.json")
 
-# Rutas del tema Animatics DX (00-RETROAL-THEME)
-TEMA_DIR = "/userdata/themes/00-RETROAL-THEME"
 THEMES_ROOT_DIR = "/userdata/themes"
 ES_SETTINGS_FILE = "/userdata/system/configs/emulationstation/es_settings.cfg"
 
@@ -122,9 +120,28 @@ def cambiar_ajustes_es_de_perfil(actual, nuevo):
         log(f"No se pudieron cambiar los ajustes de ES por perfil: {e}", "WARN")
 
 
+def tema_activo_dir():
+    """Carpeta del tema activo de ES si está en /userdata/themes y usa la estructura de 00-RETROAL-THEME
+    (art/logos y system/infos); si no, None."""
+    try:
+        raiz = ET.parse(ES_SETTINGS_FILE).getroot()
+        nodo = next((n for n in raiz.findall("string") if n.get("name") == "ThemeSet"), None)
+        nombre = nodo.get("value") if nodo is not None else ""
+    except Exception:
+        return None
+    carpeta = os.path.join(THEMES_ROOT_DIR, nombre) if nombre else ""
+    if carpeta and os.path.isdir(os.path.join(carpeta, "art", "logos")) and os.path.isdir(os.path.join(carpeta, "system", "infos")):
+        return carpeta
+    log(f"El tema activo '{nombre}' no usa la estructura de 00-RETROAL-THEME: no se actualiza el apodo/logo del perfil", "WARN")
+    return None
+
+
 def actualizar_tema_animatics(nombre_perfil, ruta_avatar=None):
-    """Actualiza your-nickname.xml y your-logo.png en /userdata/themes/00-RETROAL-THEME y /userdata/themes/."""
-    destinos = [TEMA_DIR, THEMES_ROOT_DIR]
+    """Actualiza your-nickname.xml y your-logo.png en el tema activo (si tiene la estructura de 00-RETROAL-THEME) y en /userdata/themes/."""
+    tema = tema_activo_dir()
+    if tema is None:
+        return
+    destinos = [tema, THEMES_ROOT_DIR]
 
     xml_nickname = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'

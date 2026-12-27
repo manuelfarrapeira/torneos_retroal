@@ -139,9 +139,17 @@ PYEOF
 # /usr/share está en un overlay: sin guardarlo, el cambio se perdería al reiniciar Batocera
 command -v batocera-save-overlay >/dev/null 2>&1 && batocera-save-overlay >/dev/null 2>&1 && echo "Overlay guardado"
 
-paso "Actualizando el arte del sistema Ayuda en el tema 00-RETROAL-THEME"
-TEMA=/userdata/themes/00-RETROAL-THEME
-if [ -d "$TEMA" ]; then
+paso "Actualizando el arte del sistema Ayuda en el tema activo"
+# Solo se copia al tema activo de EmulationStation, si está en /userdata/themes y usa la estructura
+# de 00-RETROAL-THEME (carpetas art/logos y system/infos)
+NOMBRE_TEMA=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' "$ES_CONFIG/es_settings.cfg" 2>/dev/null | head -n1)
+TEMA="/userdata/themes/$NOMBRE_TEMA"
+if [ -z "$NOMBRE_TEMA" ] || [ ! -d "$TEMA" ]; then
+  echo "AVISO: el tema activo no está en /userdata/themes; no se añade el arte"
+elif [ ! -d "$TEMA/art/logos" ] || [ ! -d "$TEMA/system/infos" ]; then
+  echo "AVISO: el tema '$NOMBRE_TEMA' no usa la estructura de 00-RETROAL-THEME; no se añade el arte"
+else
+  echo "Tema activo: $NOMBRE_TEMA"
   # El fondo se actualiza siempre (con copia .bak si es distinto); el resto solo si falta
   REL=system/ayuda/background.png
   mkdir -p "$(dirname "$TEMA/$REL")"
@@ -154,9 +162,8 @@ if [ -d "$TEMA" ]; then
     if [ -f "$TEMA/$rel" ]; then echo "ya existe: $rel"
     else mkdir -p "$(dirname "$TEMA/$rel")" && cp "$ORIGEN/system/retroal-ayuda/tema/$rel" "$TEMA/$rel" && echo "creado: $rel"; fi
   done
-else
-  echo "El tema 00-RETROAL-THEME no está instalado: no se añade el arte"
 fi
+
 
 paso "Instalando los ports Tutoriales, Avisos, Documentación y Asistencia Remota en Ayuda"
 mkdir -p "$AYUDA/images"

@@ -230,7 +230,7 @@ copias `.bak`). Ver `LEEME.txt`.
   general de Torneito); se instala en `/userdata/system/retroal-records/`
   como `records.py`, con caché y refresco cada 10 min.
 - Crea/activa la colección **"Torneos"** en EmulationStation con ambos ports
-  y copia sus imágenes al tema 00-RETROAL-THEME (`archivos/coleccion-Torneos/`).
+  y copia sus imágenes al tema ACTIVO de ES (`archivos/coleccion-Torneos/`).
 
 ## Gestor Batocera (carpeta `gestor_batocera/`)
 
