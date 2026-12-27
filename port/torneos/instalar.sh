@@ -203,9 +203,10 @@ if os.path.exists(ruta):
 else:
     raiz = ET.Element("gameList"); arbol = ET.ElementTree(raiz)
 LOGOS = ["web-torneos", "ultimos-records", "grabaciones", "cargar-juegos", "grabar-video"]
+VISIBLES = [" \uf091 Web torneos", " \uf0a3 Últimos records", " \uf1c8 Grabaciones", " \uf11b Actualizar lista de juegos torneos", " \uf192 Grabar partida"]  # <name>: lo que ve el usuario; el espacio inicial (ASCII) los deja antes que los juegos si ES ordena por nombre
 for orden, (nombre, desc, imagen, caratula) in enumerate(juegos, 1):
     datos = [
-        ("name", nombre),
+        ("name", VISIBLES[orden - 1]),
         ("sortname", f"- {orden} {nombre}"),  # empieza por "-" (arriba en la colección); el primero da la imagen a la carpeta
         ("desc", desc),
         *([("image", imagen), ("thumbnail", caratula), ("boxart", caratula)] if imagen else []),
@@ -422,9 +423,9 @@ fi
 
 echo "Registro de la instalación (ficheros copiados y destinos): $LOG"
 if [ -z "$FALLOS" ]; then
-  paso "Instalación completada. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}', '${NOMBRE4}' y '${NOMBRE5}' en Scripts y en la colección '$COLECCION_REAL'."
+  paso "Instalación completada. Busca 'Web torneos', 'Últimos records', 'Grabaciones', 'Cargar juegos torneos' y 'Grabar partida' en Scripts y en la colección '$COLECCION_REAL'."
 else
-  paso "Instalación completada con avisos. Busca '${NOMBRE}', '${NOMBRE2}', '${NOMBRE3}', '${NOMBRE4}' y '${NOMBRE5}' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
+  paso "Instalación completada con avisos. Busca 'Web torneos', 'Últimos records', 'Grabaciones', 'Cargar juegos torneos' y 'Grabar partida' en Scripts. Falló:$FALLOS revisa los mensajes de arriba."
 fi
 
 if [ $ES_ACTIVO = 1 ]; then
