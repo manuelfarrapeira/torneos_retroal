@@ -42,6 +42,7 @@
     <option value="tutoriales">TUTORIALES</option>
     <option value="avisos">AVISOS</option>
     <option value="toolbox">RETROAL TOOLBOX</option>
+    <option value="copias">COPIAS BD</option>
   </select>
   </div>
   <nav class="tabs" id="tabs" role="tablist">
@@ -51,7 +52,17 @@
     <button class="tab" role="tab" data-seccion="tutoriales">TUTORIALES</button>
     <button class="tab" role="tab" data-seccion="avisos">AVISOS</button>
         <button class="tab" role="tab" data-seccion="toolbox">RETROAL TOOLBOX</button>
+    <button class="tab" role="tab" data-seccion="copias">COPIAS BD</button>
   </nav>
+
+      <section class="panel contenido" id="panel-copias" hidden>
+        <div class="barra">
+          <h2>COPIAS DE LA BASE DE DATOS</h2>
+          <button class="boton" id="btn-copia" type="button">+ NUEVA COPIA</button>
+        </div>
+        <p class="ayuda">Copias de data/gestor.sqlite guardadas en data/copias. El nombre lleva la fecha y la hora.</p>
+        <div id="lista-copias"></div>
+      </section>
 
       <section class="panel contenido" id="panel-toolbox" hidden>
         <div class="barra"><h2>RETROAL TOOLBOX</h2></div>

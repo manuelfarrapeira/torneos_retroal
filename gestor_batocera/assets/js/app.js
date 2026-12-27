@@ -6,6 +6,7 @@
     tutoriales: { titulo: 'TUTORIALES', carpeta: null, api: 'tutoriales.php', ayuda: 'Vídeos de YouTube que muestra el port de Tutoriales.' },
     avisos: { titulo: 'AVISOS', carpeta: null, api: 'avisos.php', ayuda: 'Vídeos de YouTube con avisos (título y enlace), con la misma lógica que los tutoriales.' },
     toolbox: { titulo: 'RETROAL TOOLBOX', api: 'info_toolbox.php' },
+    copias: { titulo: 'COPIAS BD' },
   };
   // Secciones que son solo título + enlace de YouTube (tablas tutoriales y avisos)
   const esVideo = (s) => s === 'tutoriales' || s === 'avisos';
@@ -63,8 +64,10 @@
     });
     $('tabs-select').value = seccion;
     $('panel-toolbox').hidden = seccion !== 'toolbox';
-    $('panel-lista').hidden = seccion === 'toolbox';
+    $('panel-copias').hidden = seccion !== 'copias';
+    $('panel-lista').hidden = seccion === 'toolbox' || seccion === 'copias';
     if (seccion === 'toolbox') return cargarToolbox();
+    if (seccion === 'copias') return cargarCopias();
     $('titulo-seccion').textContent = cfg.titulo;
     $('ayuda').textContent = cfg.ayuda;
     $('btn-json').href = 'api/' + cfg.api;
@@ -91,6 +94,59 @@
       aviso(e.message, true);
     }
   }
+
+  // Copias de la base de datos: el nombre es gestor_AAAA-MM-DD_HH-MM-SS.sqlite
+  function fechaCopia(f) {
+    const m = f.match(/^gestor_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.sqlite$/);
+    return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}:${m[6]}` : f;
+  }
+
+  function tamanoCopia(b) {
+    return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  async function cargarCopias() {
+    try {
+      const r = await api('api/admin.php?seccion=copias');
+      $('lista-copias').innerHTML = r.items.length ? r.items.map((c) => `
+        <article class="item">
+          <div>
+            <h3>${esc(fechaCopia(c.fichero))}</h3>
+            <p class="meta">${esc(c.fichero)} · ${tamanoCopia(c.tamano)}</p>
+          </div>
+          <div class="acciones-item">
+            <a class="boton chico" href="api/admin.php?seccion=copias&descargar=${encodeURIComponent(c.fichero)}">DESCARGAR</a>
+            <button class="boton chico rojo" data-borrar-copia="${esc(c.fichero)}">BORRAR</button>
+          </div>
+        </article>`).join('') : '<p class="vacio">NO HAY COPIAS - PULSA + NUEVA COPIA</p>';
+    } catch (e) {
+      aviso(e.message, true);
+    }
+  }
+
+  $('btn-copia').addEventListener('click', async () => {
+    try {
+      await api('api/admin.php', { seccion: 'copias', accion: 'crear' });
+      aviso('✔ COPIA CREADA');
+      cargarCopias();
+    } catch (err) {
+      aviso(err.message, true);
+    }
+  });
+
+  $('lista-copias').addEventListener('click', async (e) => {
+    const bo = e.target.closest('[data-borrar-copia]');
+    if (!bo) return;
+    const f = bo.dataset.borrarCopia;
+    if (!confirm(`¿Borrar la copia del ${fechaCopia(f)}?`)) return;
+    try {
+      await api('api/admin.php', { seccion: 'copias', accion: 'borrar', fichero: f });
+      aviso('✔ COPIA ELIMINADA');
+      cargarCopias();
+    } catch (err) {
+      aviso(err.message, true);
+    }
+  });
 
   $('tb-activo').addEventListener('change', async (e) => {
     try {

@@ -43,6 +43,44 @@ if ($seccion === 'toolbox') {
     ok(['version' => versionToolbox($db), 'activo' => toolboxActivo($db), 'fichero' => $ruta ? basename($ruta) : '', 'existe' => $ruta !== null]);
 }
 
+// Copias de la base de datos en data/copias (data/ ya está protegida por .htaccess, la descarga solo se hace por aquí).
+if ($seccion === 'copias') {
+    date_default_timezone_set('Europe/Madrid');
+    $dirCopias = __DIR__ . '/../data/copias';
+    $patron = '/^gestor_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.sqlite$/';
+    $rutaCopia = function (string $n) use ($dirCopias, $patron): string {
+        if (!preg_match($patron, $n) || !is_file($dirCopias . '/' . $n)) fail('La copia no existe', 404);
+        return $dirCopias . '/' . $n;
+    };
+    if (isset($_GET['descargar'])) enviarFichero($rutaCopia((string) $_GET['descargar']));
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $acc = $b['accion'] ?? '';
+        if ($acc === 'crear') {
+            if (!is_dir($dirCopias) && !mkdir($dirCopias, 0775, true)) fail('No se pudo crear data/copias', 500);
+            $destino = $dirCopias . '/gestor_' . date('Y-m-d_H-i-s') . '.sqlite';
+            if (is_file($destino)) fail('Ya existe una copia de este segundo, inténtalo de nuevo');
+            try {
+                $db->exec('VACUUM INTO ' . $db->quote($destino));
+            } catch (Throwable $e) {
+                if (!copy(__DIR__ . '/../data/gestor.sqlite', $destino)) fail('No se pudo crear la copia', 500);
+            }
+            ok(['ok' => true, 'fichero' => basename($destino)]);
+        }
+        if ($acc === 'borrar') {
+            if (!unlink($rutaCopia((string) ($b['fichero'] ?? '')))) fail('No se pudo borrar la copia', 500);
+            ok(['ok' => true]);
+        }
+        fail('Acción no válida');
+    }
+    $items = [];
+    foreach (is_dir($dirCopias) ? scandir($dirCopias) : [] as $f) {
+        if (!preg_match($patron, $f)) continue;
+        $items[] = ['fichero' => $f, 'tamano' => filesize($dirCopias . '/' . $f)];
+    }
+    usort($items, fn($a, $c) => strcmp($c['fichero'], $a['fichero']));
+    ok(['items' => $items]);
+}
+
 if (!$esTutorial && !in_array($seccion, SECCIONES, true)) fail('Sección no válida');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['descargar']) && !$esTutorial) {
