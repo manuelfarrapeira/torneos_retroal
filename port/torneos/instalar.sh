@@ -394,6 +394,15 @@ else
     cp "$ART/system/infos/Torneos.xml" "$TEMA_DIR/system/infos/$variante.xml"
     cp "$ART/system/Torneos/"* "$TEMA_DIR/system/$variante/"
   done
+  # Iconos que sustituyen al glifo de Font Awesome (\uXXXX) del nombre de cada port en la lista de la colección:
+  # resources/fontoverrides/<CÓDIGO>.png. Si ya existe uno distinto se guarda un .bak la primera vez.
+  mkdir -p "$TEMA_DIR/resources/fontoverrides"
+  for f in "$ART/resources/fontoverrides/"*.png; do
+    destino="$TEMA_DIR/resources/fontoverrides/$(basename "$f")"
+    if [ -f "$destino" ] && cmp -s "$f" "$destino"; then continue; fi
+    [ -f "$destino" ] && [ ! -f "$destino.bak" ] && cp "$destino" "$destino.bak"
+    cp "$f" "$destino"
+  done
   echo "Imágenes copiadas en $TEMA"
 fi
 }

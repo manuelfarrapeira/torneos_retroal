@@ -79,7 +79,10 @@ archivos\grabaciones\               Port - GRABACIONES -: grabaciones.sh, grabac
 archivos\cargar-juegos\               Port - CARGAR JUEGOS -: cargar-juegos.sh, cargar-juegos.py y
                                     cargar-juegos-horizontal.jpeg / cargar-juegos-vertical.jpeg
 archivos\caratula-torneos.jpg       Carátula (box)
-archivos\coleccion-Torneos\         Imágenes de la colección Torneos para el tema
+archivos\coleccion-Torneos\         Imágenes de la colección Torneos para el tema (incluye resources\fontoverrides\*.png:
+                                   iconos 64x64 que sustituyen al glifo \uXXXX del nombre de cada port en la lista;
+                                   el nombre del fichero es el código del glifo: F091 Web torneos, F0A3 Últimos records,
+                                   F1C8 Grabaciones, F11B Actualizar lista de juegos, F192 Grabar partida)
                                     (se copian como Torneos, torneos, custom-Torneos y custom-torneos)
 
 Si editas algún archivo desde Windows no pasa nada con los saltos de línea:
