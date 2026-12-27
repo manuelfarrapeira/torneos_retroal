@@ -33,6 +33,13 @@ TMP_DIR = os.path.join(BASE_DIR, "tmp")
 REGISTRY = os.path.join(BASE_DIR, "instalados.json")
 VERSION_FILE = os.path.join(BASE_DIR, "version.txt")  # versión de la ToolBox instalada (V1, V2...)
 UPDATE_API = "info_toolbox.php"
+INACTIVOS_API = "info_inactivos.php"
+ES_INPUT_CFG = os.environ.get("RETROAL_ES_INPUT", "/userdata/system/configs/emulationstation/es_input.cfg")
+BOTON_HOTKEY = 8  # botón Guía/Hotkey del mando (en el teclado, H)
+# Teclado en pantalla para la contraseña; la última fila son acciones
+TECLADO = ["ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "abcdefghijklm", "nopqrstuvwxyz", "0123456789"]
+TECLADO_ACCIONES = [("BORRAR", "del"), ("ACEPTAR", "ok"), ("CANCELAR", "cancel")]
+INACTIVO = (255, 150, 30)  # color de los elementos inactivos
 UPDATE_SCRIPT = "instalador_retroal_toolbox.sh"
 LOCK_SECONDS = 300  # pasado este tiempo instalando, se permite salir por si el script se cuelga
 # Los instalar.sh dejan aquí un script por colección a activar; se aplican al salir reiniciando ES
@@ -318,6 +325,27 @@ def fetch_ports(api):
     return [p for p in data if isinstance(p, dict) and p.get("titulo") and p.get("enlace")]
 
 
+def fetch_inactivos(clave):
+    """Pide al servidor los elementos inactivos (requiere contraseña; el servidor solo guarda su hash)."""
+    body = json.dumps({"clave": clave}).encode("utf-8")
+    req = urllib.request.Request(API_BASE + INACTIVOS_API, data=body, headers={
+        "User-Agent": "retroal-instalador", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            data = json.loads(e.read().decode("utf-8"))
+        except ValueError:
+            raise InstallError("Error del servidor (%s)" % e.code)
+    if isinstance(data, dict) and data.get("error"):
+        raise InstallError("Contraseña incorrecta" if data.get("status") == 403 else str(data["error"]))
+    if not isinstance(data, list):
+        raise InstallError("Respuesta no válida del servidor")
+    return [p for p in data if isinstance(p, dict) and p.get("titulo") and p.get("enlace") and p.get("seccion") in
+            [t[0] for t in TABS]]
+
+
 def _vnum(v):
     m = re.match(r"\s*V(\d+)\s*$", str(v or ""), re.I)
     return int(m.group(1)) if m else None
@@ -490,6 +518,15 @@ class App:
         self.confirm_rects = []
         self.restart = False  # tras actualizarse, al volver se relanza la ToolBox
         self.rects = []
+        self.clave = ""  # contraseña validada; con valor = modo inactivos activado
+        self.inactivos = []  # elementos inactivos descargados del servidor
+        self.pw_open = False  # diálogo de contraseña abierto
+        self.pw_text = ""
+        self.pw_cur = [0, 0]  # fila, columna del teclado en pantalla
+        self.pw_msg = ""
+        self.pw_busy = False
+        self.pw_axis = 0.0
+        self.pw_keys = []  # (rect, fila, columna) para el ratón
 
     @property
     def ports(self):
@@ -525,6 +562,7 @@ class App:
             if err:
                 errors.append(err)
             items.extend(dict(p, _kind=TABS[idx][0]) for p in its)
+            items.extend(dict(p, _kind=TABS[idx][0], _inactivo=True) for p in self.inactivos if p["seccion"] == TABS[idx][0])
         loading = any(s is None for s in self.sections)
         if items:
             status = ""
@@ -669,6 +707,17 @@ class App:
         for i in range(len(TABS)):
             threading.Thread(target=work, args=(i,), daemon=True).start()
 
+        if self.clave:
+            def work_inactivos():
+                try:
+                    its = fetch_inactivos(self.clave)
+                except Exception:
+                    return
+                with self.lock:
+                    self.inactivos = its
+                    self.rebuild()
+            threading.Thread(target=work_inactivos, daemon=True).start()
+
         def check():
             try:
                 upd = fetch_update()
@@ -677,6 +726,140 @@ class App:
             with self.lock:
                 self.update = upd
         threading.Thread(target=check, daemon=True).start()
+
+    # --- modo ports inactivos (Hotkey) ---
+    def hotkey(self):
+        """Hotkey: con el modo activo lo desactiva; si no, pide la contraseña."""
+        if self.busy or self.mode != "list" or self.confirm or self.pw_open:
+            return
+        if self.clave:
+            self.clave, self.inactivos = "", []
+            with self.lock:
+                self.rebuild()
+        else:
+            self.pw_open, self.pw_text, self.pw_msg, self.pw_cur = True, "", "", [0, 0]
+
+    def pw_rows(self):
+        return TECLADO + [[a[0] for a in TECLADO_ACCIONES]]
+
+    def pw_press(self, accion):
+        if accion == "del":
+            self.pw_text = self.pw_text[:-1]
+        elif accion == "cancel":
+            self.pw_open = False
+        elif accion == "ok":
+            self.pw_submit()
+        elif len(self.pw_text) < 40:
+            self.pw_text += accion
+
+    def pw_submit(self):
+        if self.pw_busy or not self.pw_text:
+            return
+        self.pw_busy, self.pw_msg = True, "Comprobando…"
+        clave = self.pw_text
+
+        def work():
+            try:
+                its = fetch_inactivos(clave)
+            except Exception as e:
+                self.pw_msg, self.pw_text = str(e), ""
+            else:
+                with self.lock:
+                    self.clave, self.inactivos, self.pw_open = clave, its, False
+                    self.rebuild()
+            self.pw_busy = False
+        threading.Thread(target=work, daemon=True).start()
+
+    def pw_move(self, dr, dc):
+        rows = self.pw_rows()
+        r, c = self.pw_cur
+        r = (r + dr) % len(rows)
+        c = min(c, len(rows[r]) - 1)
+        c = (c + dc) % len(rows[r])
+        self.pw_cur = [r, c]
+
+    def pw_accion_en(self, r, c):
+        if r == len(TECLADO):
+            return TECLADO_ACCIONES[c][1]
+        return TECLADO[r][c]
+
+    def pw_event(self, e):
+        pg = self.pg
+        if self.pw_busy:
+            return
+        if e.type == pg.KEYDOWN:
+            if e.key == pg.K_ESCAPE:
+                self.pw_open = False
+            elif e.key in (pg.K_RETURN, pg.K_KP_ENTER):
+                self.pw_submit()
+            elif e.key == pg.K_BACKSPACE:
+                self.pw_press("del")
+            elif e.unicode and e.unicode.isprintable() and e.key != pg.K_TAB:
+                self.pw_press(e.unicode)
+            elif e.key == pg.K_UP:
+                self.pw_move(-1, 0)
+            elif e.key == pg.K_DOWN:
+                self.pw_move(1, 0)
+            elif e.key == pg.K_LEFT:
+                self.pw_move(0, -1)
+            elif e.key == pg.K_RIGHT:
+                self.pw_move(0, 1)
+        elif e.type == pg.JOYHATMOTION:
+            self.pw_move(-e.value[1], e.value[0])
+        elif e.type == pg.JOYAXISMOTION and e.axis in (0, 1) and abs(e.value) > 0.7 and time.time() - self.pw_axis > 0.22:
+            self.pw_axis = time.time()
+            d = 1 if e.value > 0 else -1
+            self.pw_move(d, 0) if e.axis == 1 else self.pw_move(0, d)
+        elif e.type == pg.JOYBUTTONDOWN:
+            if e.button == 0:
+                self.pw_press(self.pw_accion_en(*self.pw_cur))
+            elif e.button == 1 or e.button == BOTON_HOTKEY:
+                self.pw_open = False
+            elif e.button == 2:
+                self.pw_press("del")
+            elif e.button == 7:
+                self.pw_submit()
+        elif e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
+            for r, i, j in self.pw_keys:
+                if r.collidepoint(e.pos):
+                    self.pw_cur = [i, j]
+                    self.pw_press(self.pw_accion_en(i, j))
+
+    def draw_pw(self):
+        pg, s, scr = self.pg, self.s, self.screen
+        veil = pg.Surface((self.w, self.h), pg.SRCALPHA)
+        veil.fill((0, 0, 0, 200))
+        scr.blit(veil, (0, 0))
+        box = pg.Rect(0, 0, int(1200 * s), int(760 * s))
+        box.center = (self.w // 2, self.h // 2)
+        self.neon_rect(box, (8, 4, 26), INACTIVO, 5)
+        t1 = self.font(38, True).render("PORTS INACTIVOS · CONTRASEÑA", True, INACTIVO)
+        scr.blit(t1, (box.centerx - t1.get_width() // 2, box.y + int(24 * s)))
+        field = pg.Rect(box.x + int(100 * s), box.y + int(90 * s), box.width - int(200 * s), int(64 * s))
+        self.neon_rect(field, BG, ACCENT)
+        txt = self.font(36, True).render("*" * len(self.pw_text) + ("_" if int(time.time() * 2) % 2 == 0 else ""), True, TEXT)
+        scr.blit(txt, (field.x + int(20 * s), field.centery - txt.get_height() // 2))
+        if self.pw_msg:
+            m = self.font(26).render(self.pw_msg, True, OK if self.pw_busy else ERR)
+            scr.blit(m, (box.centerx - m.get_width() // 2, field.bottom + int(8 * s)))
+        self.pw_keys = []
+        kw, kh, kg = int(70 * s), int(62 * s), int(8 * s)
+        y = field.bottom + int(56 * s)
+        for i, fila in enumerate(self.pw_rows()):
+            acciones = i == len(TECLADO)
+            w = int(240 * s) if acciones else kw
+            total = len(fila) * w + (len(fila) - 1) * kg
+            x = box.centerx - total // 2
+            for j, ch in enumerate(fila):
+                r = pg.Rect(x + j * (w + kg), y, w, kh)
+                act = self.pw_cur == [i, j]
+                self.neon_rect(r, MAGENTA if act else PANEL, YELLOW if act else PANEL_BORDER)
+                img = self.font(28, True).render(ch, True, TEXT if act else MUTED)
+                scr.blit(img, (r.centerx - img.get_width() // 2, r.centery - img.get_height() // 2))
+                self.pw_keys.append((r, i, j))
+            y += kh + kg
+        self.draw_hints([("updown", "Mover"), ("b", "Elegir"), ("x", "Borrar"), ("start", "Aceptar"), ("a", "Cancelar")],
+                        box.x + int(40 * s), box.bottom - int(60 * s), self.font(24))
 
     def start_update(self):
         if self.busy or not self.update or self.mode != "list":
@@ -906,7 +1089,12 @@ class App:
             self.draw_list()
             if self.confirm:
                 self.draw_confirm()
-        if int(time.time() * 2) % 2 == 0:
+            if self.pw_open:
+                self.draw_pw()
+        if self.clave:
+            mt = self.font(26, True).render("MODO PORTS INACTIVOS · Hotkey: salir", True, INACTIVO)
+            scr.blit(mt, (int(40 * s), int(30 * s)))
+        if not self.pw_open and int(time.time() * 2) % 2 == 0:
             ic = self.font(24, True).render("INSERT COIN", True, MAGENTA)
             scr.blit(ic, ((self.w - ic.get_width()) // 2, self.h - int(50 * s)))
         self.draw_scanlines()
@@ -974,11 +1162,12 @@ class App:
             return "✘ NO COMPATIBLE · " + rango_batocera(p), ERR
         st, have = install_status(p["_kind"], p, reg)
         ver = (p.get("version") or "").strip()
+        pre = "⚠ INACTIVO · " if p.get("_inactivo") else ""
         if st == "ok":
-            return "✔ INSTALADO" + (" " + have if have else ""), OK
+            return pre + "✔ INSTALADO" + (" " + have if have else ""), OK
         if st:
-            return "⬆ ACTUALIZAR %s → %s" % (have or "?", ver), WARN
-        return ver, MUTED
+            return pre + "⬆ ACTUALIZAR %s → %s" % (have or "?", ver), WARN
+        return (pre + ver, INACTIVO) if p.get("_inactivo") else (ver, MUTED)
 
     def draw_list(self):
         pg, s, scr = self.pg, self.s, self.screen
@@ -1023,7 +1212,9 @@ class App:
                 continue
             p = ports[i]
             incomp = not compatible(p, self.bat_ver)
-            self.neon_rect(r, (60, 10, 28) if incomp else PANEL, ERR if incomp else (ACCENT if sel else PANEL_BORDER),
+            inact = bool(p.get("_inactivo"))
+            self.neon_rect(r, (60, 10, 28) if incomp else ((52, 28, 4) if inact else PANEL),
+                           ERR if incomp else (YELLOW if sel and inact else (INACTIVO if inact else (ACCENT if sel else PANEL_BORDER))),
                            5 if sel else 2)
             cb = pg.Rect(r.x + int(30 * s), r.centery - box // 2, box, box)
             marcado = i in self.checked
@@ -1035,10 +1226,10 @@ class App:
             elif marcado:
                 pg.draw.lines(scr, OK, False, [(cb.x + box * 0.2, cb.y + box * 0.55), (cb.x + box * 0.42, cb.y + box * 0.78),
                                               (cb.x + box * 0.82, cb.y + box * 0.25)], max(3, int(5 * s)))
-            title = p["titulo"]
+            title = ("⚠ " if inact else "") + p["titulo"]
             while len(title) > 1 and tf.size(title)[0] > title_w:
                 title = title[:-2].rstrip() + "…"
-            tt = tf.render(title, True, ERR if incomp else (YELLOW if sel else TEXT))
+            tt = tf.render(title, True, ERR if incomp else (YELLOW if sel else (INACTIVO if inact else TEXT)))
             scr.blit(tt, (cb.right + int(20 * s), r.centery - tt.get_height() // 2))
             self.rects.append((r, i))
         scr.set_clip(None)
@@ -1074,7 +1265,8 @@ class App:
             self.install_btn = br
         else:
             self.install_btn = None
-        hints = [("updown", "Elegir"), ("leftright", "Leer"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"), ("a", "Salir")]
+        hints = [("updown", "Elegir"), ("leftright", "Leer"), ("b", "Marcar"), ("y", "Todos"), ("start", "Instalar"),
+                 ("select", "Ocultar inactivos" if self.clave else "Inactivos"), ("a", "Salir")]
         self.draw_hints(hints, margin, self.h - int(70 * s), self.font(26))
 
     @staticmethod
@@ -1207,6 +1399,25 @@ class App:
                             self.h - int(70 * s), self.font(26))
 
 
+def load_pad_map():
+    """Botones hotkey/start/select de cada mando según es_input.cfg de EmulationStation: {nombre: {función: id}}."""
+    import xml.etree.ElementTree as ET
+    res = {}
+    try:
+        root = ET.parse(ES_INPUT_CFG).getroot()
+    except (OSError, ET.ParseError):
+        return res
+    for ic in root.iter("inputConfig"):
+        if ic.get("type") != "joystick":
+            continue
+        m = {}
+        for inp in ic.iter("input"):
+            if inp.get("type") == "button" and inp.get("name") in ("hotkey", "start", "select") and str(inp.get("id")).isdigit():
+                m[inp.get("name")] = int(inp.get("id"))
+        res[ic.get("deviceName")] = m
+    return res
+
+
 def main():
     os.makedirs(TMP_DIR, exist_ok=True)
     os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
@@ -1223,10 +1434,19 @@ def main():
         screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         pygame.display.set_caption("Retroal Instalador")
     pads = []
+    padmap = load_pad_map()
+    padfun = {}  # instance_id -> {id de botón físico: botón lógico}
     for i in range(pygame.joystick.get_count()):
         j = pygame.joystick.Joystick(i)
         j.init()
         pads.append(j)
+        m = padmap.get(j.get_name())
+        if m:
+            fun = {}
+            for nombre, logico in (("select", 6), ("start", 7), ("hotkey", BOTON_HOTKEY)):  # hotkey al final: manda sobre select
+                if nombre in m:
+                    fun[m[nombre]] = logico
+            padfun[j.get_instance_id()] = fun
 
     app = App(pygame, screen)
     app.load()
@@ -1242,8 +1462,16 @@ def main():
     while running:
         clock.tick(30)
         for e in pygame.event.get():
+            if e.type == pygame.JOYBUTTONDOWN and getattr(e, "instance_id", None) in padfun:
+                fun = padfun[e.instance_id]
+                if e.button in fun:
+                    e.button = fun[e.button]
+                elif e.button in (6, 7, BOTON_HOTKEY):
+                    e.button = -1  # botón físico que en ese mando no es start/select/hotkey
             if e.type == pygame.QUIT:
                 running = False
+            elif app.pw_open:
+                app.pw_event(e)
             elif app.confirm:
                 app.confirm_event(e)
             elif app.mode == "install":
@@ -1289,6 +1517,8 @@ def main():
                     app.scroll_desc(-1)
                 elif e.key == pygame.K_F5:
                     app.load()
+                elif e.key == pygame.K_h:
+                    app.hotkey()
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[1]:
                     app.move(-e.value[1])
@@ -1307,6 +1537,8 @@ def main():
                     app.start_install()
                 elif e.button == 6:
                     app.load()
+                elif e.button == BOTON_HOTKEY:
+                    app.hotkey()
             elif e.type == pygame.JOYAXISMOTION:
                 now = time.time()
                 if e.axis == 1 and abs(e.value) > 0.7 and now - last_axis > 0.25:
