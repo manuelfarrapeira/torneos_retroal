@@ -16,6 +16,9 @@ Instalacion en Batocera:
      (o por terminal: bash /userdata/roms/scripts/instalador_retroal_toolbox.sh)
   3. Busca "Retroal ToolBox" en Scripts (si no aparece: Menu > Ajustes de
      juego > Actualizar listas de juegos).
+     Tambien actualiza el arte del sistema Scripts (logo y fondo, en ficheros_instalador/tema/) en el tema
+     ACTIVO de EmulationStation, solo si esta en /userdata/themes y tiene la estructura de 00-RETROAL-THEME
+     (art/logos y system/infos); si no, se omite. Guarda copia .bak del original.
   4. Al terminar bien, el instalador se elimina solo ("instalador_retroal_toolbox.sh" y la
      carpeta "ficheros_instalador"): ya no hacen falta, la ToolBox queda instalada.
      Si la instalacion falla, se conservan para poder reintentar.

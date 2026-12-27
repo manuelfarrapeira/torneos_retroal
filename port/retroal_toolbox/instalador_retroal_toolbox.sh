@@ -70,6 +70,27 @@ else:
     print("Sistema Scripts creado en", destino)
 PYEOF
 
+paso "Actualizando el arte del sistema Scripts en el tema activo"
+# Solo se copia al tema activo de EmulationStation, si está en /userdata/themes y usa la estructura
+# de 00-RETROAL-THEME (carpetas art/logos y system/infos). Si el fichero es distinto se guarda un .bak la primera vez.
+NOMBRE_TEMA=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' /userdata/system/configs/emulationstation/es_settings.cfg 2>/dev/null | head -n1)
+TEMA="/userdata/themes/$NOMBRE_TEMA"
+if [ -z "$NOMBRE_TEMA" ] || [ ! -d "$TEMA" ]; then
+  echo "AVISO: el tema activo no está en /userdata/themes; no se actualiza el arte"
+elif [ ! -d "$TEMA/art/logos" ] || [ ! -d "$TEMA/system/infos" ]; then
+  echo "AVISO: el tema '$NOMBRE_TEMA' no usa la estructura de 00-RETROAL-THEME; no se actualiza el arte"
+else
+  echo "Tema activo: $NOMBRE_TEMA"
+  for REL in art/logos/scripts.png system/scripts/background.png; do
+    mkdir -p "$(dirname "$TEMA/$REL")"
+    if [ -f "$TEMA/$REL" ] && cmp -s "$ORIGEN/tema/$REL" "$TEMA/$REL"; then echo "ya actualizado: $REL"
+    else
+      [ -f "$TEMA/$REL" ] && [ ! -f "$TEMA/$REL.bak" ] && cp "$TEMA/$REL" "$TEMA/$REL.bak"
+      cp "$ORIGEN/tema/$REL" "$TEMA/$REL" && echo "actualizado: $REL"
+    fi
+  done
+fi
+
 paso "Registrando el juego en el gamelist.xml de Scripts"
 ES_ACTIVO=0
 curl -s -m 5 "$ES_API/caps" >/dev/null 2>&1 && ES_ACTIVO=1
