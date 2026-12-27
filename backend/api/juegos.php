@@ -136,7 +136,7 @@ function validarDatosJuego(array $in): array {
     if (mb_strlen($desarrollador) > 60) fail(400, 'El desarrollador es demasiado largo (máx. 60)');
 
     $rom = trim($in['rom'] ?? '');
-    if (mb_strlen($rom) > 120) fail(400, 'La ROM es demasiado larga (máx. 120)');
+    if (mb_strlen($rom) > 400) fail(400, 'La ROM es demasiado larga (máx. 400)');
 
     return [$nombre, $anio, $tipo ?: null, $desarrollador ?: null, $rom ?: null];
 }

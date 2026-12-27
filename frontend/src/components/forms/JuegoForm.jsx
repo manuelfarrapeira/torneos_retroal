@@ -149,7 +149,7 @@ export function JuegoForm({ juego, catalogo, juegos, onGuardar, onCancelar, onEr
         </label>
         <label className="campo">
           <span>ROM</span>
-          <input value={rom} onChange={(e) => setRom(e.target.value)} maxLength={120} placeholder="sf2.zip" />
+          <input value={rom} onChange={(e) => setRom(e.target.value)} maxLength={400} placeholder="sf2.zip" />
         </label>
       </div>
 
