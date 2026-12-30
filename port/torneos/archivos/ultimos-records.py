@@ -18,12 +18,15 @@ CACHE_FILE = os.path.join(CACHE_DIR, "records.json")
 REFRESH_SECONDS = 600
 
 SECTIONS = [
+    ("ultimos", "ÚLTIMOS RECORDS", (120, 255, 120)),
     ("torneito", "TORNEITO", (0, 220, 255)),
     ("reto", "RETO", (255, 80, 200)),
     ("supertorneos", "SUPERTORNEOS", (255, 210, 40)),
 ]
 # secciones con lista a la izquierda y detalle a la derecha: clave -> (nombre en plural, en singular)
 MASTER_SECTIONS = {"supertorneos": ("supertorneos", "supertorneo"), "reto": ("retos", "reto")}
+# columna (0 izquierda, 1 derecha) cuyo ↑↓ elige elemento en cada sección con lista
+LIST_FOCUS = {"supertorneos": 0, "reto": 0, "torneito": 1}
 
 # Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
 BG = (6, 2, 20)
@@ -176,20 +179,32 @@ def build_cards(data):
     out = {}
     covers = cover_map(data)
     tor = data.get("torneito") or []
-    out["torneito"] = group_by_game(tor, "", covers)
-    jugadores = (data.get("clasificacion") or {}).get("jugadores") or []
-    if jugadores:
-        ranking = [
-            {
-                "usuario": j.get("nombre", "?"),
-                "posicion": j.get("posicion"),
-                "valores": [{"parametro": "Puntos", "tipo": "numero", "valor": str(j.get("puntos", 0)), "valor_num": j.get("puntos", 0)}],
-            }
-            for j in jugadores
-        ]
-        out["torneito"].insert(0, {"title": "Clasificación", "subtitle": "Torneito", "records": ranking, "no_date": True, "left": True})
-
+    out["ultimos"] = group_by_game(tor, "", covers)
     return out
+
+
+def build_torneito(data):
+    """(tarjeta de clasificación general, lista de juegos con su top10) del Torneito."""
+    clasif = data.get("clasificacion") or {}
+    ranking = [
+        {
+            "usuario": j.get("nombre", "?"),
+            "posicion": j.get("posicion"),
+            "valores": [{"parametro": "Puntos", "tipo": "numero", "valor": str(j.get("puntos", 0)), "valor_num": j.get("puntos", 0)}],
+        }
+        for j in clasif.get("jugadores") or []
+    ]
+    card = {"title": "Clasificación", "subtitle": "Torneito", "records": ranking, "no_date": True}
+    juegos = []
+    for g in clasif.get("juegos") or []:
+        top = g.get("top10") or []
+        juegos.append({
+            "nombre": g.get("juego") or "?",
+            "logo": g.get("logo"),
+            "top": [t.get("usuario", "") for t in top],
+            "cards": [{"title": g.get("juego") or "?", "subtitle": "Torneito", "records": top, "cover": g.get("logo")}],
+        })
+    return card, juegos
 
 
 def build_retos(data):
@@ -233,6 +248,8 @@ class App:
         self.cards = {}
         self.lists = {}
         self.sels = {}
+        self.clasif = None
+        self.popup = False
         self.section = 0
         self.scroll = [[0.0, 0.0] for _ in SECTIONS]
         self.max_scroll = [0.0, 0.0]
@@ -344,7 +361,8 @@ class App:
 
     def set_data(self, data, ts, offline=False):
         self.cards = build_cards(data)
-        self.lists = {"supertorneos": build_supers(data), "reto": build_retos(data)}
+        self.clasif, torneito = build_torneito(data)
+        self.lists = {"torneito": torneito, "supertorneos": build_supers(data), "reto": build_retos(data)}
         urls = [j.get("logo") or j.get("caratula") for j in data.get("juegos") or [] if j.get("logo") or j.get("caratula")]
         for lst in self.lists.values():
             for st in lst:
@@ -474,7 +492,7 @@ class App:
         pg.draw.rect(self.screen, accent, (x, y + int(14 * s), int(6 * s), head_h - int(28 * s)))
         tx = x + pad
         if cover_url:
-            box_w, box_h = int(200 * s), head_h - int(20 * s)
+            box_w, box_h = int(170 * s), head_h - int(20 * s)
             img = self.get_cover(cover_url, box_w, box_h)
             if img is not False:
                 if img:
@@ -556,6 +574,10 @@ class App:
             self.screen.blit(txt, (tx + (tw - txt.get_width()) // 2, ty + (th - txt.get_height()) // 2))
             tx += tw + int(14 * s)
 
+        if key == "torneito":
+            self.draw_torneito(margin, gap, accent)
+            return
+
         if key in MASTER_SECTIONS:
             self.draw_supers(margin, gap, accent)
             return
@@ -629,20 +651,144 @@ class App:
     def draw_footer(self, margin):
         s = self.s
         key = SECTIONS[self.section][0]
-        accent_hint = key in MASTER_SECTIONS
         f_foot = self.font(21)
-        names = MASTER_SECTIONS.get(key, ("", ""))
-        hints = [("leftright", "Sección"), ("updown", "Elegir " + names[1] if accent_hint and self.focus == 0 else "Desplazar")]
-        if self.split:
-            if accent_hint:
-                hints.append(("b", "Cambiar columna (%s)" % (names[0] if self.focus == 0 else "detalle")))
+        if self.popup:
+            hints = [("b", "Cerrar")]
+        else:
+            names = MASTER_SECTIONS.get(key)
+            selecting = self.selecting()
+            if key == "torneito":
+                label = "Elegir juego" if selecting else "Desplazar"
+            elif names:
+                label = "Elegir " + names[1] if selecting else "Desplazar"
             else:
-                hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "récords")))
-        hints += [("a", "Salir"), ("start", "Actualizar")]
+                label = "Desplazar"
+            hints = [("leftright", "Sección"), ("updown", label)]
+            if self.split:
+                if key == "torneito":
+                    hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "juegos")))
+                elif names:
+                    hints.append(("b", "Cambiar columna (%s)" % (names[0] if self.focus == 0 else "detalle")))
+            if key == "torneito" and self.supers:
+                hints.append(("select", "Clasificación del juego"))
+            hints += [("a", "Salir"), ("start", "Actualizar")]
         self.draw_hints(hints, margin, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - margin - st.get_width(), self.h - int(40 * s)))
         self.draw_scanlines()
+
+    def draw_torneito(self, margin, gap, accent):
+        """Izquierda: clasificación general. Derecha: tabla con los 10 primeros de cada juego (como la web)."""
+        pg, s = self.pg, self.s
+        self.split = True
+        sec = self.section
+        games = self.supers
+        if not games and not (self.clasif and self.clasif["records"]):
+            text = "Sin datos en esta sección" if self.updated else self.status
+            self.screen.blit(self.font(30).render(text, True, MUTED), (margin, self.top + int(20 * s)))
+            self.max_scroll = [0.0, 0.0]
+            self.draw_footer(margin)
+            return
+        avail = self.w - 2 * margin - gap
+        f_row = self.font(28, True)
+        names = [r.get("usuario", "?") for r in self.clasif["records"]] or ["?"]
+        fit_w = max(f_row.size(n)[0] for n in names) + f_row.size("000.000")[0] + int(170 * s)
+        lw = max(int(avail * 0.22), min(fit_w, int(avail * 0.30)))
+        rw = avail - lw
+        xl, xr = margin, margin + lw + gap
+        view = self.h - self.top - self.bottom
+        clip = pg.Rect(0, self.top, self.w, view)
+
+        self.screen.set_clip(clip)
+        h = self.draw_card(xl, self.top - int(self.scroll[sec][0]), lw, self.clasif, accent)
+        self.screen.set_clip(None)
+        left_max = max(0.0, h - view)
+
+        # cabecera fija y filas con scroll que sigue a la selección
+        f_head, f_name, f_cell = self.font(20, True), self.font(22, True), self.font(17)
+        th_h, row_h, rgap = int(40 * s), int(72 * s), int(6 * s)
+        name_w = int(240 * s)
+        pos_w = (rw - name_w) / 10.0
+        self.neon_rect((xr, self.top, rw, th_h), PANEL, PANEL_BORDER)
+        hs = f_head.render("JUEGO", True, MUTED)
+        self.screen.blit(hs, (xr + int(14 * s), self.top + (th_h - hs.get_height()) // 2))
+        for k in range(10):
+            hs = f_head.render("%dº" % (k + 1), True, MEDALS[k] if k < 3 else MUTED)
+            cx = xr + name_w + k * pos_w
+            self.screen.blit(hs, (cx + (pos_w - hs.get_width()) / 2, self.top + (th_h - hs.get_height()) // 2))
+        body_top = self.top + th_h + int(8 * s)
+        body_h = view - th_h - int(8 * s)
+        total = len(games) * (row_h + rgap)
+        self.sel = max(0, min(self.sel, max(0, len(games) - 1)))
+        sel_top = self.sel * (row_h + rgap)
+        off = self.scroll[sec][1]
+        if sel_top < off:
+            off = sel_top
+        elif sel_top + row_h > off + body_h:
+            off = sel_top + row_h - body_h
+        right_max = max(0.0, total - body_h)
+        off = max(0.0, min(off, right_max))
+        self.scroll[sec][1] = off
+        self.screen.set_clip(pg.Rect(0, body_top, self.w, body_h))
+        for i, g in enumerate(games):
+            y = body_top + i * (row_h + rgap) - int(off)
+            if y + row_h < body_top or y > body_top + body_h:
+                continue
+            active = i == self.sel
+            fill = tuple(c // 3 for c in accent) if active else PANEL
+            self.neon_rect((xr, y, rw, row_h), fill, accent if active else PANEL_BORDER, 3 if self.focus == 1 and active else 2)
+            tx = xr + int(12 * s)
+            box_w, box_h = int(96 * s), row_h - int(12 * s)
+            if g.get("logo"):
+                img = self.get_cover(g["logo"], box_w, box_h)
+                if img:
+                    self.screen.blit(img, (tx + (box_w - img.get_width()) // 2, y + (row_h - img.get_height()) // 2))
+            nx = tx + box_w + int(10 * s)
+            lines = self.wrap(f_cell, g["nombre"], xr + name_w - nx - int(6 * s))
+            ty = y + (row_h - len(lines) * f_cell.get_height()) // 2
+            for ln in lines:
+                self.screen.blit(f_cell.render(ln, True, TEXT if active else MUTED), (nx, ty))
+                ty += f_cell.get_height()
+            for k, who in enumerate(g["top"][:10]):
+                txt = f_cell.render(self.fit(f_cell, who, int(pos_w - 8 * s)), True, MEDALS[k] if k < 3 else TEXT)
+                cx = xr + name_w + k * pos_w
+                self.screen.blit(txt, (cx + (pos_w - txt.get_width()) / 2, y + (row_h - txt.get_height()) // 2))
+        self.screen.set_clip(None)
+        self.max_scroll = [left_max, right_max]
+        self.scroll[sec][0] = min(self.scroll[sec][0], left_max)
+
+        for ci, bx, ms, vtop, vh in ((0, xl + lw + gap // 2 - int(3 * s), left_max, self.top, view), (1, self.w - int(12 * s), right_max, body_top, body_h)):
+            if ms > 0:
+                bar_h = max(int(40 * s), int(vh * vh / (vh + ms)))
+                bar_y = vtop + int((vh - bar_h) * self.scroll[sec][ci] / ms)
+                pg.draw.rect(self.screen, accent if ci == self.focus else PANEL_BORDER, (bx, bar_y, int(6 * s), bar_h), border_radius=3)
+
+        if self.popup and games:
+            self.draw_popup(games[self.sel]["cards"][0], accent)
+        self.draw_footer(margin)
+
+    def draw_popup(self, card, accent):
+        """Clasificación del juego elegido, centrada sobre el resto de la pantalla."""
+        pg, s = self.pg, self.s
+        shade = pg.Surface((self.w, self.h), pg.SRCALPHA)
+        shade.fill((0, 0, 0, 200))
+        self.screen.blit(shade, (0, 0))
+        w = min(self.w - int(80 * s), int(1000 * s))
+        saved = self.top, self.bottom
+        self.top, self.bottom = 0, 0
+        h = self.draw_card(0, self.h * 2, w, card, accent)
+        x = (self.w - w) // 2
+        y = max(int(20 * s), (self.h - h) // 2)
+        self.draw_card(x, y, w, card, accent)
+        self.top, self.bottom = saved
+
+    def selecting(self):
+        key = SECTIONS[self.section][0]
+        return not self.popup and LIST_FOCUS.get(key) == self.focus
+
+    def toggle_popup(self):
+        if self.popup or (SECTIONS[self.section][0] == "torneito" and self.supers):
+            self.popup = not self.popup
 
     def wrap(self, font, text, maxw, lines=2):
         words, out, cur = text.split(), [], ""
@@ -671,7 +817,7 @@ class App:
             return
         self.sel = max(0, min(self.sel, len(self.supers) - 1))
         avail = self.w - 2 * margin - gap
-        lw = int(avail * 0.30)
+        lw = int(avail * 0.24)
         rw = avail - lw
         xl, xr = margin, margin + lw + gap
         view = self.h - self.top - self.bottom
@@ -736,18 +882,18 @@ class App:
             n = max(0, min(len(self.supers) - 1, self.sel + d))
             if n != self.sel:
                 self.sel = n
-                self.scroll[self.section][1] = 0.0
-
-    def in_super_list(self):
-        return SECTIONS[self.section][0] in MASTER_SECTIONS and self.focus == 0
+                if SECTIONS[self.section][0] in MASTER_SECTIONS:
+                    self.scroll[self.section][1] = 0.0
 
     def toggle_focus(self):
-        if self.split:
+        if self.split and not self.popup:
             self.focus = 1 - self.focus
 
     def change_section(self, d):
+        if self.popup:
+            return
         self.section = (self.section + d) % len(SECTIONS)
-        self.focus = 0
+        self.focus = LIST_FOCUS.get(SECTIONS[self.section][0], 0)
 
 
 def main():
@@ -780,6 +926,7 @@ def main():
 
     app = App(pygame, screen)
     app.section = section_arg
+    app.focus = LIST_FOCUS.get(SECTIONS[app.section][0], 0)
     cached, ts = load_cache()
     if cached is not None:
         app.set_data(cached, ts, offline=True)
@@ -810,36 +957,49 @@ def main():
                 running = False
             elif e.type == pygame.KEYDOWN:
                 if e.key in (pygame.K_ESCAPE, pygame.K_q):
-                    running = False
+                    if app.popup:
+                        app.popup = False
+                    else:
+                        running = False
                 elif e.key == pygame.K_LEFT:
                     app.change_section(-1)
                 elif e.key == pygame.K_RIGHT:
                     app.change_section(1)
                 elif e.key == pygame.K_TAB:
                     app.toggle_focus()
-                elif e.key in (pygame.K_UP, pygame.K_DOWN) and app.in_super_list():
+                elif e.key in (pygame.K_x, pygame.K_SPACE):
+                    app.toggle_popup()
+                elif e.key in (pygame.K_UP, pygame.K_DOWN) and app.selecting():
                     app.move_sel(1 if e.key == pygame.K_DOWN else -1)
                 elif e.key in (pygame.K_F5, pygame.K_RETURN):
                     app.start_fetch()
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[0]:
                     app.change_section(e.value[0])
-                elif e.value[1] and app.in_super_list():
+                elif e.value[1] and app.selecting():
                     app.move_sel(-e.value[1])
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
-                    running = False
+                    if app.popup:
+                        app.popup = False
+                    else:
+                        running = False
                 elif e.button in (4, 9):
                     app.change_section(-1)
                 elif e.button in (5, 10):
                     app.change_section(1)
                 elif e.button == 0:
-                    app.toggle_focus()
-                elif e.button in (7, 6):
+                    if app.popup:
+                        app.popup = False
+                    else:
+                        app.toggle_focus()
+                elif e.button in (6, 8):
+                    app.toggle_popup()
+                elif e.button == 7:
                     app.start_fetch()
 
         keys = pygame.key.get_pressed()
-        in_list = app.in_super_list()
+        in_list = app.selecting()
         vy = (keys[pygame.K_DOWN] - keys[pygame.K_UP]) + (keys[pygame.K_PAGEDOWN] - keys[pygame.K_PAGEUP]) * 3
         for j in pads:
             if not in_list and j.get_numhats():
@@ -858,7 +1018,7 @@ def main():
                 if abs(ax) > 0.7 and now - last_axis_nav > 0.35:
                     app.change_section(1 if ax > 0 else -1)
                     last_axis_nav = now
-        if in_list:
+        if in_list or app.popup:
             vy = 0
         if vy:
             sc = app.scroll[app.section]

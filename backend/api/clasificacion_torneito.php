@@ -9,12 +9,18 @@ const PUNTOS_POSICION = [1000, 900, 800, 700, 600, 500, 400, 300, 200, 100];
 try {
     $db = getDb();
 
-    $juegos = $db->query('SELECT id, nombre FROM juegos')->fetchAll();
+    $juegos = $db->query('SELECT id, nombre, logo FROM juegos')->fetchAll();
+
+    $base = (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) ? $_SERVER['HTTP_X_FORWARDED_PROTO'] : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http'))
+        . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+        . rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/clasificacion_torneito.php'))), '/') . '/';
 
     $parametrosPorJuego = [];
     $nombres = [];
+    $logos = [];
     foreach ($juegos as $j) {
         $nombres[(int) $j['id']] = $j['nombre'];
+        $logos[(int) $j['id']] = $j['logo'] ? $base . ltrim($j['logo'], '/') : null;
         $pj = parametrosDelJuego($db, (int) $j['id']);
         if (!empty($pj)) $parametrosPorJuego[(int) $j['id']] = $pj;
     }
@@ -72,7 +78,7 @@ try {
                 ], $f['valores'])),
             ];
         }
-        $juegosOut[] = ['juego_id' => $juegoId, 'juego' => $nombres[$juegoId] ?? null, 'top10' => $posiciones];
+        $juegosOut[] = ['juego_id' => $juegoId, 'juego' => $nombres[$juegoId] ?? null, 'logo' => $logos[$juegoId] ?? null, 'top10' => $posiciones];
     }
 
     $jugadores = [];
