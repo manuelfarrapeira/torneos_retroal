@@ -12,6 +12,7 @@ from datetime import datetime
 API_URL = "https://torneos.retroal.es/api/records.php"
 API_CLASIFICACION_URL = "https://torneos.retroal.es/api/clasificacion_torneito.php"
 API_SUPER_URL = "https://torneos.retroal.es/api/records_supertorneos.php"
+API_RETOS_URL = "https://torneos.retroal.es/api/records_retos.php"
 CACHE_DIR = os.environ.get("RETROAL_CACHE_DIR", "/userdata/system/retroal-records")
 CACHE_FILE = os.path.join(CACHE_DIR, "records.json")
 REFRESH_SECONDS = 600
@@ -21,6 +22,8 @@ SECTIONS = [
     ("reto", "RETO", (255, 80, 200)),
     ("supertorneos", "SUPERTORNEOS", (255, 210, 40)),
 ]
+# secciones con lista a la izquierda y detalle a la derecha: clave -> (nombre en plural, en singular)
+MASTER_SECTIONS = {"supertorneos": ("supertorneos", "supertorneo"), "reto": ("retos", "reto")}
 
 # Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
 BG = (6, 2, 20)
@@ -50,7 +53,7 @@ def fetch_url(url):
 
 def fetch_json():
     data = fetch_url(API_URL)
-    for key, url in (("clasificacion", API_CLASIFICACION_URL), ("super", API_SUPER_URL)):
+    for key, url in (("clasificacion", API_CLASIFICACION_URL), ("super", API_SUPER_URL), ("retos_det", API_RETOS_URL)):
         try:
             data[key] = fetch_url(url)
         except Exception:
@@ -186,14 +189,18 @@ def build_cards(data):
         ]
         out["torneito"].insert(0, {"title": "Clasificación", "subtitle": "Torneito", "records": ranking, "no_date": True, "left": True})
 
-    retos = data.get("retos") or data.get("reto") or []
-    if isinstance(retos, dict):
-        retos = [retos]
-    cards = []
-    for reto in retos:
-        cards += group_by_game(reto.get("records", []), "Reto " + reto.get("nombre", ""), covers)
-    out["reto"] = cards
+    return out
 
+
+def build_retos(data):
+    """Lista de retos con una tarjeta por juego (top10)."""
+    out = []
+    for r in (data.get("retos_det") or {}).get("retos") or []:
+        cards = [
+            {"title": j.get("nombre", "?"), "subtitle": r.get("nombre", ""), "records": j.get("top10") or [], "cover": j.get("logo")}
+            for j in r.get("juegos") or []
+        ]
+        out.append({"nombre": r.get("nombre", "?"), "logo": r.get("logo"), "cards": cards})
     return out
 
 
@@ -224,8 +231,8 @@ class App:
         self.s = self.h / 1080.0
         self.fonts = {}
         self.cards = {}
-        self.supers = []
-        self.sel = 0
+        self.lists = {}
+        self.sels = {}
         self.section = 0
         self.scroll = [[0.0, 0.0] for _ in SECTIONS]
         self.max_scroll = [0.0, 0.0]
@@ -337,10 +344,13 @@ class App:
 
     def set_data(self, data, ts, offline=False):
         self.cards = build_cards(data)
-        self.supers = build_supers(data)
+        self.lists = {"supertorneos": build_supers(data), "reto": build_retos(data)}
         urls = [j.get("logo") or j.get("caratula") for j in data.get("juegos") or [] if j.get("logo") or j.get("caratula")]
-        for st in self.supers:
-            urls += [c["cover"] for c in st["cards"] if c.get("cover")]
+        for lst in self.lists.values():
+            for st in lst:
+                urls += [c["cover"] for c in st["cards"] if c.get("cover")]
+                if st.get("logo"):
+                    urls.append(st["logo"])
         self.prefetch_covers(list(dict.fromkeys(urls)))
         self.updated = ts
         when = datetime.fromtimestamp(ts).strftime("%d/%m %H:%M")
@@ -546,7 +556,7 @@ class App:
             self.screen.blit(txt, (tx + (tw - txt.get_width()) // 2, ty + (th - txt.get_height()) // 2))
             tx += tw + int(14 * s)
 
-        if key == "supertorneos":
+        if key in MASTER_SECTIONS:
             self.draw_supers(margin, gap, accent)
             return
 
@@ -604,14 +614,28 @@ class App:
 
         self.draw_footer(margin)
 
+    @property
+    def supers(self):
+        return self.lists.get(SECTIONS[self.section][0], [])
+
+    @property
+    def sel(self):
+        return self.sels.get(SECTIONS[self.section][0], 0)
+
+    @sel.setter
+    def sel(self, v):
+        self.sels[SECTIONS[self.section][0]] = v
+
     def draw_footer(self, margin):
         s = self.s
-        accent_hint = SECTIONS[self.section][0] == "supertorneos"
+        key = SECTIONS[self.section][0]
+        accent_hint = key in MASTER_SECTIONS
         f_foot = self.font(21)
-        hints = [("leftright", "Sección"), ("updown", "Elegir supertorneo" if accent_hint and self.focus == 0 else "Desplazar")]
+        names = MASTER_SECTIONS.get(key, ("", ""))
+        hints = [("leftright", "Sección"), ("updown", "Elegir " + names[1] if accent_hint and self.focus == 0 else "Desplazar")]
         if self.split:
             if accent_hint:
-                hints.append(("b", "Cambiar columna (%s)" % ("supertorneos" if self.focus == 0 else "detalle")))
+                hints.append(("b", "Cambiar columna (%s)" % (names[0] if self.focus == 0 else "detalle")))
             else:
                 hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "récords")))
         hints += [("a", "Salir"), ("start", "Actualizar")]
@@ -635,7 +659,7 @@ class App:
         return [self.fit(font, t, maxw) for t in out]
 
     def draw_supers(self, margin, gap, accent):
-        """Izquierda: lista de supertorneos con logo. Derecha: clasificación general y juegos del elegido."""
+        """Izquierda: lista (supertorneos o retos) con logo. Derecha: detalle del elegido."""
         pg, s = self.pg, self.s
         self.split = True
         sec = self.section
@@ -715,7 +739,7 @@ class App:
                 self.scroll[self.section][1] = 0.0
 
     def in_super_list(self):
-        return SECTIONS[self.section][0] == "supertorneos" and self.focus == 0
+        return SECTIONS[self.section][0] in MASTER_SECTIONS and self.focus == 0
 
     def toggle_focus(self):
         if self.split:
