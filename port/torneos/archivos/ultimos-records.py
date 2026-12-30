@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+import unicodedata
 import urllib.request
 from datetime import datetime
 
@@ -27,6 +28,11 @@ SECTIONS = [
 MASTER_SECTIONS = {"supertorneos": ("supertorneos", "supertorneo"), "reto": ("retos", "reto")}
 # columna (0 izquierda, 1 derecha) cuyo ↑↓ elige elemento en cada sección con lista
 LIST_FOCUS = {"supertorneos": 0, "reto": 0, "torneito": 1}
+KB_ROWS = [list("ABCDEFGHIJ"), list("KLMNOPQRST"), list("UVWXYZ0123"), list("456789-'.:"), ["ESPACIO", "BORRAR", "LIMPIAR", "LISTO"]]
+
+
+def norm_text(t):
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 # Paleta de recreativa de los 90: fondo casi negro azulado y neones saturados
 BG = (6, 2, 20)
@@ -250,6 +256,10 @@ class App:
         self.sels = {}
         self.clasif = None
         self.popup = False
+        self.filter = ""
+        self.typing = False
+        self.kb = False
+        self.kb_pos = [0, 0]
         self.section = 0
         self.scroll = [[0.0, 0.0] for _ in SECTIONS]
         self.max_scroll = [0.0, 0.0]
@@ -638,7 +648,92 @@ class App:
 
     @property
     def supers(self):
-        return self.lists.get(SECTIONS[self.section][0], [])
+        key = SECTIONS[self.section][0]
+        lst = self.lists.get(key, [])
+        if key == "torneito" and self.filter.strip():
+            words = norm_text(self.filter).split()
+            lst = [g for g in lst if all(w in g.setdefault("_n", norm_text(g["nombre"])) for w in words)]
+        return lst
+
+    def set_filter(self, text):
+        self.filter = text[:24]
+        self.sels["torneito"] = 0
+        self.scroll[self.section][1] = 0.0
+
+    def start_typing(self):
+        if SECTIONS[self.section][0] == "torneito" and not self.popup and not self.kb:
+            self.typing = True
+            self.focus = 1
+
+    def typing_key(self, e):
+        pg = self.pg
+        if e.key in (pg.K_ESCAPE, pg.K_RETURN, pg.K_KP_ENTER):
+            self.typing = False
+        elif e.key in (pg.K_UP, pg.K_DOWN):
+            self.typing = False
+            self.move_sel(1 if e.key == pg.K_DOWN else -1)
+        elif e.key == pg.K_BACKSPACE:
+            self.set_filter(self.filter[:-1])
+        elif e.unicode and e.unicode.isprintable():
+            self.set_filter(self.filter + e.unicode)
+
+    def open_kb(self):
+        if SECTIONS[self.section][0] == "torneito" and not self.popup:
+            self.kb = True
+            self.kb_pos = [0, 0]
+            self.focus = 1
+
+    def kb_move(self, dx, dy):
+        r, c = self.kb_pos
+        if dy:
+            n = max(0, min(len(KB_ROWS) - 1, r + dy))
+            if n != r:
+                c = min(len(KB_ROWS[n]) - 1, c * len(KB_ROWS[n]) // len(KB_ROWS[r]))
+                r = n
+        if dx:
+            c = (c + dx) % len(KB_ROWS[r])
+        self.kb_pos = [r, c]
+
+    def kb_press(self):
+        tok = KB_ROWS[self.kb_pos[0]][self.kb_pos[1]]
+        if tok == "ESPACIO":
+            self.set_filter(self.filter + " ")
+        elif tok == "BORRAR":
+            self.set_filter(self.filter[:-1])
+        elif tok == "LIMPIAR":
+            self.set_filter("")
+        elif tok == "LISTO":
+            self.kb = False
+        else:
+            self.set_filter(self.filter + tok)
+
+    def draw_kb(self, accent):
+        pg, s = self.pg, self.s
+        shade = pg.Surface((self.w, self.h), pg.SRCALPHA)
+        shade.fill((0, 0, 0, 200))
+        self.screen.blit(shade, (0, 0))
+        ks, kg = int(74 * s), int(8 * s)
+        f_key, f_in = self.font(30, True), self.font(34, True)
+        pw = len(KB_ROWS[0]) * (ks + kg) + kg + int(40 * s)
+        ph = len(KB_ROWS) * (ks + kg) + int(110 * s)
+        px, py = (self.w - pw) // 2, (self.h - ph) // 2
+        self.neon_rect((px, py, pw, ph), PANEL, accent)
+        cursor = "_" if int(time.time() * 2) % 2 == 0 else " "
+        self.screen.blit(f_in.render("BUSCAR: " + self.filter + cursor, True, TEXT), (px + int(24 * s), py + int(20 * s)))
+        top = py + int(84 * s)
+        for r, row in enumerate(KB_ROWS):
+            n = len(row)
+            span = pw - int(40 * s)
+            kw = ks if n == len(KB_ROWS[0]) else (span - (n + 1) * kg) // n
+            x0 = px + int(20 * s) + (span - (n * kw + (n - 1) * kg)) // 2
+            for c, tok in enumerate(row):
+                on = self.kb_pos == [r, c]
+                rect = (x0 + c * (kw + kg), top + r * (ks + kg), kw, ks)
+                self.neon_rect(rect, tuple(v // 3 for v in accent) if on else BG, accent if on else PANEL_BORDER)
+                img = f_key.render(tok if len(tok) == 1 else tok, True, TEXT if on else MUTED)
+                if img.get_width() > kw - 6:
+                    img = self.font(20, True).render(tok, True, TEXT if on else MUTED)
+                self.screen.blit(img, (rect[0] + (kw - img.get_width()) // 2, rect[1] + (ks - img.get_height()) // 2))
 
     @property
     def sel(self):
@@ -652,7 +747,11 @@ class App:
         s = self.s
         key = SECTIONS[self.section][0]
         f_foot = self.font(21)
-        if self.popup:
+        if self.kb:
+            hints = [("updown", "Fila"), ("leftright", "Tecla"), ("b", "Escribir"), ("x", "Borrar"), ("a", "Cerrar")]
+        elif self.typing:
+            hints = [("Intro", "Terminar de escribir"), ("Retroceso", "Borrar")]
+        elif self.popup:
             hints = [("b", "Cerrar")]
         else:
             names = MASTER_SECTIONS.get(key)
@@ -666,11 +765,13 @@ class App:
             hints = [("leftright", "Sección"), ("updown", label)]
             if self.split:
                 if key == "torneito":
-                    hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "juegos")))
+                    hints.append(("b", "Columna: %s" % ("clasificación" if self.focus == 0 else "juegos")))
                 elif names:
                     hints.append(("b", "Cambiar columna (%s)" % (names[0] if self.focus == 0 else "detalle")))
-            if key == "torneito" and self.supers:
-                hints.append(("select", "Clasificación del juego"))
+            if key == "torneito":
+                hints.append(("y", "Buscar"))
+                if self.supers:
+                    hints.append(("select", "Ver clasificación"))
             hints += [("a", "Salir"), ("start", "Actualizar")]
         self.draw_hints(hints, margin, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
@@ -704,20 +805,35 @@ class App:
         self.screen.set_clip(None)
         left_max = max(0.0, h - view)
 
-        # cabecera fija y filas con scroll que sigue a la selección
+        # buscador y cabecera fija; las filas hacen scroll siguiendo a la selección
         f_head, f_name, f_cell = self.font(20, True), self.font(22, True), self.font(17)
+        sh = int(44 * s)
+        active_in = self.typing or self.kb
+        self.neon_rect((xr, self.top, rw, sh), PANEL, accent if active_in else PANEL_BORDER)
+        f_s = self.font(22, True)
+        if self.filter or active_in:
+            cur = "_" if active_in and int(time.time() * 2) % 2 == 0 else ""
+            st = f_s.render("BUSCAR: " + self.filter + cur, True, TEXT)
+        else:
+            st = f_s.render("Buscar juego…", True, MUTED)
+        self.screen.blit(st, (xr + int(14 * s), self.top + (sh - st.get_height()) // 2))
+        cnt = f_head.render("%d / %d" % (len(games), len(self.lists.get("torneito", []))), True, MUTED)
+        self.screen.blit(cnt, (xr + rw - cnt.get_width() - int(14 * s), self.top + (sh - cnt.get_height()) // 2))
+        hy = self.top + sh + int(8 * s)
         th_h, row_h, rgap = int(40 * s), int(72 * s), int(6 * s)
         name_w = int(240 * s)
         pos_w = (rw - name_w) / 10.0
-        self.neon_rect((xr, self.top, rw, th_h), PANEL, PANEL_BORDER)
+        self.neon_rect((xr, hy, rw, th_h), PANEL, PANEL_BORDER)
         hs = f_head.render("JUEGO", True, MUTED)
-        self.screen.blit(hs, (xr + int(14 * s), self.top + (th_h - hs.get_height()) // 2))
+        self.screen.blit(hs, (xr + int(14 * s), hy + (th_h - hs.get_height()) // 2))
         for k in range(10):
             hs = f_head.render("%dº" % (k + 1), True, MEDALS[k] if k < 3 else MUTED)
             cx = xr + name_w + k * pos_w
-            self.screen.blit(hs, (cx + (pos_w - hs.get_width()) / 2, self.top + (th_h - hs.get_height()) // 2))
-        body_top = self.top + th_h + int(8 * s)
-        body_h = view - th_h - int(8 * s)
+            self.screen.blit(hs, (cx + (pos_w - hs.get_width()) / 2, hy + (th_h - hs.get_height()) // 2))
+        body_top = hy + th_h + int(8 * s)
+        body_h = self.top + view - body_top
+        if not games:
+            self.screen.blit(self.font(26).render("Sin resultados", True, MUTED), (xr + int(14 * s), body_top + int(10 * s)))
         total = len(games) * (row_h + rgap)
         self.sel = max(0, min(self.sel, max(0, len(games) - 1)))
         sel_top = self.sel * (row_h + rgap)
@@ -765,6 +881,8 @@ class App:
 
         if self.popup and games:
             self.draw_popup(games[self.sel]["cards"][0], accent)
+        if self.kb:
+            self.draw_kb(accent)
         self.draw_footer(margin)
 
     def draw_popup(self, card, accent):
@@ -955,12 +1073,43 @@ def main():
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
                 running = False
+            elif app.typing and e.type == pygame.KEYDOWN:
+                app.typing_key(e)
+            elif app.kb:
+                if e.type == pygame.KEYDOWN:
+                    if e.key == pygame.K_LEFT:
+                        app.kb_move(-1, 0)
+                    elif e.key == pygame.K_RIGHT:
+                        app.kb_move(1, 0)
+                    elif e.key == pygame.K_UP:
+                        app.kb_move(0, -1)
+                    elif e.key == pygame.K_DOWN:
+                        app.kb_move(0, 1)
+                    elif e.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        app.kb_press()
+                    elif e.key == pygame.K_BACKSPACE:
+                        app.set_filter(app.filter[:-1])
+                    elif e.key == pygame.K_ESCAPE:
+                        app.kb = False
+                elif e.type == pygame.JOYHATMOTION:
+                    app.kb_move(e.value[0], -e.value[1])
+                elif e.type == pygame.JOYBUTTONDOWN:
+                    if e.button == 0:
+                        app.kb_press()
+                    elif e.button == 2:
+                        app.set_filter(app.filter[:-1])
+                    elif e.button in (1, 3):
+                        app.kb = False
             elif e.type == pygame.KEYDOWN:
                 if e.key in (pygame.K_ESCAPE, pygame.K_q):
                     if app.popup:
                         app.popup = False
                     else:
                         running = False
+                elif e.key == pygame.K_SLASH:
+                    app.start_typing()
+                elif e.key == pygame.K_y:
+                    app.open_kb()
                 elif e.key == pygame.K_LEFT:
                     app.change_section(-1)
                 elif e.key == pygame.K_RIGHT:
@@ -993,10 +1142,24 @@ def main():
                         app.popup = False
                     else:
                         app.toggle_focus()
+                elif e.button == 3:
+                    app.open_kb()
                 elif e.button in (6, 8):
                     app.toggle_popup()
                 elif e.button == 7:
                     app.start_fetch()
+
+        if app.kb or app.typing:
+            for j in pads:
+                if j.get_numaxes() >= 2 and app.kb and time.time() - last_axis_sel > 0.2:
+                    ax, ay = j.get_axis(0), j.get_axis(1)
+                    if abs(ax) > 0.5 or abs(ay) > 0.5:
+                        app.kb_move(int(ax > 0.5) - int(ax < -0.5), int(ay > 0.5) - int(ay < -0.5))
+                        last_axis_sel = time.time()
+            app.poll_fetch()
+            app.draw()
+            pygame.display.flip()
+            continue
 
         keys = pygame.key.get_pressed()
         in_list = app.selecting()

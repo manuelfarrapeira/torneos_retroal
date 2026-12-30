@@ -8,7 +8,7 @@ Qué instala
 - Port "- ULTIMOS RECORDS -" en Scripts (dentro de la carpeta "torneos"): pantalla propia (pygame, sin navegador) que descarga
   https://torneos.retroal.es/api/records.php y muestra cuatro pestañas: ÚLTIMOS RECORDS (los 30 más recientes), Torneito, Reto y Supertorneos.
   En Torneito, a la izquierda va la clasificación general y, a la derecha, la tabla de juegos con los 10 primeros de cada uno
-  (como la web); ↑ ↓ eligen juego, HOTKEY abre un popup con la clasificación del juego y B lo cierra. En Reto:
+  (como la web); ↑ ↓ eligen juego, HOTKEY abre un popup con la clasificación del juego y B lo cierra. Encima de la tabla hay un buscador que filtra los juegos por nombre: Y abre un teclado en pantalla (B escribe la tecla, X borra, A cierra) y, con teclado físico, / permite escribir directamente (Intro termina). En Reto:
   la pestaña Reto es igual: lista de retos a la izquierda y, a la derecha, el top10 del juego del elegido
   (https://torneos.retroal.es/api/records_retos.php). Datos de Torneito: (https://torneos.retroal.es/api/clasificacion_torneito.php). La pestaña Supertorneos tiene
   a la izquierda la lista de supertorneos (con su logo) y, a la derecha, la clasificación general del elegido y debajo
