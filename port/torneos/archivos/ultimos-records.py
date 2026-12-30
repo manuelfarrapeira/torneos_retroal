@@ -11,6 +11,7 @@ from datetime import datetime
 
 API_URL = "https://torneos.retroal.es/api/records.php"
 API_CLASIFICACION_URL = "https://torneos.retroal.es/api/clasificacion_torneito.php"
+API_SUPER_URL = "https://torneos.retroal.es/api/records_supertorneos.php"
 CACHE_DIR = os.environ.get("RETROAL_CACHE_DIR", "/userdata/system/retroal-records")
 CACHE_FILE = os.path.join(CACHE_DIR, "records.json")
 REFRESH_SECONDS = 600
@@ -49,13 +50,14 @@ def fetch_url(url):
 
 def fetch_json():
     data = fetch_url(API_URL)
-    try:
-        data["clasificacion"] = fetch_url(API_CLASIFICACION_URL)
-    except Exception:
-        # si solo falla la clasificación, se conserva la de la caché
-        cached, _ = load_cache()
-        if cached and cached.get("clasificacion"):
-            data["clasificacion"] = cached["clasificacion"]
+    for key, url in (("clasificacion", API_CLASIFICACION_URL), ("super", API_SUPER_URL)):
+        try:
+            data[key] = fetch_url(url)
+        except Exception:
+            # si solo falla una de ellas, se conserva la de la caché
+            cached, _ = load_cache()
+            if cached and cached.get(key):
+                data[key] = cached[key]
     return data
 
 
@@ -192,14 +194,25 @@ def build_cards(data):
         cards += group_by_game(reto.get("records", []), "Reto " + reto.get("nombre", ""), covers)
     out["reto"] = cards
 
-    cards = []
-    for st in data.get("supertorneos") or []:
-        recs = sorted(st.get("records", []), key=score_of, reverse=True)
-        title = (st.get("juego") or {}).get("nombre") or (recs[0]["juego"] if recs else "?")
-        jg = st.get("juego") or {}
-        cover = covers[0].get(jg.get("id")) or covers[1].get((title or "").strip().lower())
-        cards.append({"title": title, "subtitle": st.get("nombre", ""), "records": recs, "cover": cover})
-    out["supertorneos"] = cards
+    return out
+
+
+def build_supers(data):
+    """Lista de supertorneos con sus tarjetas: clasificación general + una por juego."""
+    out = []
+    for st in (data.get("super") or {}).get("supertorneos") or []:
+        ranking = [
+            {
+                "usuario": c.get("usuario", "?"),
+                "posicion": c.get("posicion"),
+                "valores": [{"parametro": "Puntos", "tipo": "numero", "valor": str(c.get("puntos", 0)), "valor_num": c.get("puntos", 0)}],
+            }
+            for c in st.get("clasificacion") or []
+        ]
+        cards = [{"title": "Clasificación general", "subtitle": st.get("nombre", ""), "records": ranking, "cover": st.get("logo"), "no_date": True}]
+        for j in st.get("juegos") or []:
+            cards.append({"title": j.get("nombre", "?"), "subtitle": "", "records": j.get("top10") or [], "cover": j.get("logo")})
+        out.append({"nombre": st.get("nombre", "?"), "logo": st.get("logo"), "cards": cards})
     return out
 
 
@@ -211,6 +224,8 @@ class App:
         self.s = self.h / 1080.0
         self.fonts = {}
         self.cards = {}
+        self.supers = []
+        self.sel = 0
         self.section = 0
         self.scroll = [[0.0, 0.0] for _ in SECTIONS]
         self.max_scroll = [0.0, 0.0]
@@ -322,7 +337,11 @@ class App:
 
     def set_data(self, data, ts, offline=False):
         self.cards = build_cards(data)
-        self.prefetch_covers([j.get("logo") or j.get("caratula") for j in data.get("juegos") or [] if j.get("logo") or j.get("caratula")])
+        self.supers = build_supers(data)
+        urls = [j.get("logo") or j.get("caratula") for j in data.get("juegos") or [] if j.get("logo") or j.get("caratula")]
+        for st in self.supers:
+            urls += [c["cover"] for c in st["cards"] if c.get("cover")]
+        self.prefetch_covers(list(dict.fromkeys(urls)))
         self.updated = ts
         when = datetime.fromtimestamp(ts).strftime("%d/%m %H:%M")
         self.status = f"Sin conexión · datos del {when}" if offline else f"Actualizado {when}"
@@ -527,6 +546,10 @@ class App:
             self.screen.blit(txt, (tx + (tw - txt.get_width()) // 2, ty + (th - txt.get_height()) // 2))
             tx += tw + int(14 * s)
 
+        if key == "supertorneos":
+            self.draw_supers(margin, gap, accent)
+            return
+
         # cada tarjeta se coloca en la columna más baja; la clasificación fija la columna izquierda
         cards = self.cards.get(key, [])
         cols = 2 if self.w / self.h > 1.4 else 1
@@ -579,15 +602,120 @@ class App:
                 color = accent if (not fixed_left or ci == self.focus) else PANEL_BORDER
                 pg.draw.rect(self.screen, color, (bx, bar_y, int(6 * s), bar_h), border_radius=3)
 
+        self.draw_footer(margin)
+
+    def draw_footer(self, margin):
+        s = self.s
+        accent_hint = SECTIONS[self.section][0] == "supertorneos"
         f_foot = self.font(21)
-        hints = [("leftright", "Sección"), ("updown", "Desplazar")]
+        hints = [("leftright", "Sección"), ("updown", "Elegir supertorneo" if accent_hint and self.focus == 0 else "Desplazar")]
         if self.split:
-            hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "récords")))
+            if accent_hint:
+                hints.append(("b", "Cambiar columna (%s)" % ("supertorneos" if self.focus == 0 else "detalle")))
+            else:
+                hints.append(("b", "Cambiar columna (%s)" % ("clasificación" if self.focus == 0 else "récords")))
         hints += [("a", "Salir"), ("start", "Actualizar")]
         self.draw_hints(hints, margin, self.h - int(44 * s), f_foot)
         st = f_foot.render(self.status, True, MUTED)
         self.screen.blit(st, (self.w - margin - st.get_width(), self.h - int(40 * s)))
         self.draw_scanlines()
+
+    def wrap(self, font, text, maxw, lines=2):
+        words, out, cur = text.split(), [], ""
+        for w in words:
+            test = (cur + " " + w).strip()
+            if cur and font.size(test)[0] > maxw:
+                out.append(cur)
+                cur = w
+            else:
+                cur = test
+        if cur:
+            out.append(cur)
+        out = out[:lines]
+        return [self.fit(font, t, maxw) for t in out]
+
+    def draw_supers(self, margin, gap, accent):
+        """Izquierda: lista de supertorneos con logo. Derecha: clasificación general y juegos del elegido."""
+        pg, s = self.pg, self.s
+        self.split = True
+        sec = self.section
+        if not self.supers:
+            text = "Sin datos en esta sección" if self.updated else self.status
+            self.screen.blit(self.font(30).render(text, True, MUTED), (margin, self.top + int(20 * s)))
+            self.max_scroll = [0.0, 0.0]
+            self.draw_footer(margin)
+            return
+        self.sel = max(0, min(self.sel, len(self.supers) - 1))
+        avail = self.w - 2 * margin - gap
+        lw = int(avail * 0.30)
+        rw = avail - lw
+        xl, xr = margin, margin + lw + gap
+        view = self.h - self.top - self.bottom
+        clip = pg.Rect(0, self.top, self.w, view)
+
+        # columna izquierda
+        row_h, rgap = int(110 * s), int(12 * s)
+        total = len(self.supers) * (row_h + rgap)
+        sel_top = self.sel * (row_h + rgap)
+        off = self.scroll[sec][0]
+        if sel_top < off:
+            off = sel_top
+        elif sel_top + row_h > off + view:
+            off = sel_top + row_h - view
+        left_max = max(0.0, total - view)
+        off = max(0.0, min(off, left_max))
+        self.scroll[sec][0] = off
+        f_name = self.font(28, True)
+        self.screen.set_clip(clip)
+        for i, st in enumerate(self.supers):
+            y = self.top + i * (row_h + rgap) - int(off)
+            if y + row_h < self.top or y > self.h - self.bottom:
+                continue
+            active = i == self.sel
+            fill = tuple(c // 3 for c in accent) if active else PANEL
+            self.neon_rect((xl, y, lw, row_h), fill, accent if active else PANEL_BORDER, 3 if self.focus == 0 and active else 2)
+            tx = xl + int(18 * s)
+            box_w, box_h = int(110 * s), row_h - int(20 * s)
+            if st.get("logo"):
+                img = self.get_cover(st["logo"], box_w, box_h)
+                if img:
+                    self.screen.blit(img, (tx + (box_w - img.get_width()) // 2, y + (row_h - img.get_height()) // 2))
+                tx += box_w + int(16 * s)
+            lines = self.wrap(f_name, st["nombre"], xl + lw - int(18 * s) - tx)
+            ty = y + (row_h - len(lines) * f_name.get_height()) // 2
+            for ln in lines:
+                self.screen.blit(f_name.render(ln, True, TEXT if active else MUTED), (tx, ty))
+                ty += f_name.get_height()
+        self.screen.set_clip(None)
+
+        # columna derecha: clasificación general y debajo los juegos, todos a todo el ancho
+        cards = self.supers[self.sel]["cards"]
+        offr = self.scroll[sec][1]
+        self.screen.set_clip(clip)
+        hy = 0
+        for card in cards:
+            hy += self.draw_card(xr, self.top + hy - int(offr), rw, card, accent) + gap
+        self.screen.set_clip(None)
+        right_max = max(0.0, hy - view)
+        self.max_scroll = [left_max, right_max]
+        self.scroll[sec][1] = min(self.scroll[sec][1], right_max)
+
+        for ci, bx, ms in ((0, xl + lw + gap // 2 - int(3 * s), left_max), (1, self.w - int(12 * s), right_max)):
+            if ms > 0:
+                bar_h = max(int(40 * s), int(view * view / (view + ms)))
+                bar_y = self.top + int((view - bar_h) * self.scroll[sec][ci] / ms)
+                pg.draw.rect(self.screen, accent if ci == self.focus else PANEL_BORDER, (bx, bar_y, int(6 * s), bar_h), border_radius=3)
+        self.draw_footer(margin)
+
+    def move_sel(self, d):
+        if self.supers:
+            n = max(0, min(len(self.supers) - 1, self.sel + d))
+            if n != self.sel:
+                self.sel = n
+                self.scroll[self.section][1] = 0.0
+
+    def in_super_list(self):
+        return SECTIONS[self.section][0] == "supertorneos" and self.focus == 0
 
     def toggle_focus(self):
         if self.split:
@@ -595,6 +723,7 @@ class App:
 
     def change_section(self, d):
         self.section = (self.section + d) % len(SECTIONS)
+        self.focus = 0
 
 
 def main():
@@ -649,6 +778,7 @@ def main():
     clock = pygame.time.Clock()
     running = True
     last_axis_nav = 0.0
+    last_axis_sel = 0.0
     while running:
         dt = clock.tick(30) / 1000.0
         for e in pygame.event.get():
@@ -663,11 +793,15 @@ def main():
                     app.change_section(1)
                 elif e.key == pygame.K_TAB:
                     app.toggle_focus()
+                elif e.key in (pygame.K_UP, pygame.K_DOWN) and app.in_super_list():
+                    app.move_sel(1 if e.key == pygame.K_DOWN else -1)
                 elif e.key in (pygame.K_F5, pygame.K_RETURN):
                     app.start_fetch()
             elif e.type == pygame.JOYHATMOTION:
                 if e.value[0]:
                     app.change_section(e.value[0])
+                elif e.value[1] and app.in_super_list():
+                    app.move_sel(-e.value[1])
             elif e.type == pygame.JOYBUTTONDOWN:
                 if e.button == 1:
                     running = False
@@ -681,19 +815,27 @@ def main():
                     app.start_fetch()
 
         keys = pygame.key.get_pressed()
+        in_list = app.in_super_list()
         vy = (keys[pygame.K_DOWN] - keys[pygame.K_UP]) + (keys[pygame.K_PAGEDOWN] - keys[pygame.K_PAGEUP]) * 3
         for j in pads:
-            if j.get_numhats():
+            if not in_list and j.get_numhats():
                 vy -= j.get_hat(0)[1]
             if j.get_numaxes() >= 2:
                 ay = j.get_axis(1)
                 if abs(ay) > 0.3:
-                    vy += ay * 1.5
+                    if in_list:
+                        if time.time() - last_axis_sel > 0.25:
+                            app.move_sel(1 if ay > 0 else -1)
+                            last_axis_sel = time.time()
+                    else:
+                        vy += ay * 1.5
                 ax = j.get_axis(0)
                 now = time.time()
                 if abs(ax) > 0.7 and now - last_axis_nav > 0.35:
                     app.change_section(1 if ax > 0 else -1)
                     last_axis_nav = now
+        if in_list:
+            vy = 0
         if vy:
             sc = app.scroll[app.section]
             f = app.focus

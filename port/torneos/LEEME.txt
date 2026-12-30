@@ -7,8 +7,11 @@ Qué instala
   en Firefox a pantalla completa, sin barra de direcciones).
 - Port "- ULTIMOS RECORDS -" en Scripts (dentro de la carpeta "torneos"): pantalla propia (pygame, sin navegador) que descarga
   https://torneos.retroal.es/api/records.php y muestra los récords de Torneito, Reto y
-  Supertorneos como tablas (jugador, puntos, fase..., fecha). En Torneito muestra además, a la izquierda,
-  la clasificación general (https://torneos.retroal.es/api/clasificacion_torneito.php). Se maneja con ← → (sección),
+  Retos como tablas (jugador, puntos, fase..., fecha). En Torneito muestra además, a la izquierda,
+  la clasificación general (https://torneos.retroal.es/api/clasificacion_torneito.php). La pestaña Supertorneos tiene
+  a la izquierda la lista de supertorneos (con su logo) y, a la derecha, la clasificación general del elegido y debajo
+  los juegos con sus puntuaciones (https://torneos.retroal.es/api/records_supertorneos.php): ↑ ↓ eligen supertorneo,
+  B cambia a la columna derecha para desplazarla. Se maneja con ← → (sección),
   ↑ ↓ (desplazar), START (actualizar) y B (salir). Guarda una copia en caché por si no hay red.
   El programa se instala en /userdata/system/retroal-records/ y usa su propia carátula y fondo.
 - Port "- GRABACIONES -" en Scripts (dentro de la carpeta "torneos"): lista las partidas grabadas en /userdata/screenshots agrupadas
