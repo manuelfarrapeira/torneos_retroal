@@ -3675,3 +3675,48 @@ body.osk-abierto { padding-bottom: 340px; }
 .osk-key:active, .osk-key.activa { background: #0ff; color: #000; }
 .osk-key.wide { max-width: 120px; }
 .osk-key.space { max-width: 500px; }
+
+/* ---------- Encuestas (juegos del mes) ---------- */
+.encuestas-layout { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 16px; align-items: start; }
+.encuestas-select { display: none; }
+.encuestas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 592px; overflow-y: auto; }
+.encuesta-item {
+  width: 100%; height: 42px; flex: 0 0 auto; text-align: left; font-family: var(--font-body); font-weight: 700; font-size: 14px;
+  padding: 10px 12px; color: var(--sms-blue-dark); background: var(--bg-bone-card);
+  border: 2px solid var(--sms-blue); border-radius: 8px; cursor: pointer;
+}
+.encuesta-item.activa { color: #fff; background: var(--sms-blue); }
+.encuestas-detalle { position: relative; background: var(--bg-bone-card); border: 2px solid var(--sms-blue); border-radius: 8px; padding: 16px; min-width: 0; }
+.encuesta-admin { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.encuesta-titulo { font-family: var(--font-pixel); font-size: 12px; color: var(--sms-blue-dark); margin: 0 60px 14px 0; line-height: 1.6; }
+.encuesta-cuerpo { display: flex; gap: 16px; align-items: stretch; min-height: 280px; }
+.encuesta-contenido { flex: 1; min-width: 0; }
+.encuesta-imagen { flex: 0 0 auto; width: 320px; max-width: 48%; height: auto; object-fit: cover; border-radius: 8px; border: 2px solid var(--sms-blue-dark); }
+@media (max-width: 768px) {
+  .encuesta-cuerpo { flex-direction: column; min-height: 0; }
+  .encuesta-imagen { order: 2; width: 100%; max-width: 320px; margin: 0 auto; object-fit: contain; }
+}
+@media (max-width: 520px) {
+  .encuesta-imagen { width: 100%; max-width: 320px; }
+}
+.encuesta-opciones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.encuesta-opcion-cab { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 4px; }
+.encuesta-opcion-datos { color: var(--text-muted); white-space: nowrap; }
+.encuesta-barra { height: 14px; background: var(--bg-bone-dark); border-radius: 7px; overflow: hidden; }
+.encuesta-barra-relleno { height: 100%; background: var(--sms-blue-light); border-radius: 7px; transition: width 0.4s; }
+.encuesta-opcion.ganadora .encuesta-barra-relleno { background: var(--sms-green); }
+.encuesta-total { margin: 14px 0 0; font-size: 13px; color: var(--text-muted); }
+.encuesta-form { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
+.encuesta-form label, .encuesta-form-imagen > span, .encuesta-form-opciones > span { display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: var(--sms-blue-dark); }
+.encuesta-form-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.encuesta-form-opciones, .encuesta-form-imagen { display: flex; flex-direction: column; gap: 8px; }
+.encuesta-form input[type="text"], .encuesta-form input[type="number"], .encuesta-form select { padding: 8px; font-family: var(--font-body); border: 2px solid var(--sms-blue); border-radius: 6px; }
+.encuesta-input-nombre { flex: 1 1 180px; min-width: 0; }
+.encuesta-input-votos { width: 90px; }
+.encuesta-form-imagen img { max-width: 200px; max-height: 150px; border-radius: 6px; }
+@media (max-width: 768px) {
+  .encuestas-layout { grid-template-columns: 1fr; }
+  .encuestas-lista { display: none; }
+  .encuestas-select { display: block; width: 100%; padding: 10px; font-family: var(--font-body); font-weight: 700; font-size: 14px; color: var(--sms-blue-dark); background: var(--bg-bone-card); border: 2px solid var(--sms-blue); border-radius: 8px; }
+}
+

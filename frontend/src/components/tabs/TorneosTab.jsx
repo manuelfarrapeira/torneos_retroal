@@ -1,4 +1,5 @@
 import { LogoThumb } from '../common/LogoThumb'
+import { EncuestasTab } from './EncuestasTab'
 
 export function TorneosTab({
   esAdmin,
@@ -13,6 +14,10 @@ export function TorneosTab({
   eliminarTorneo,
   quitarCaratulaReto,
   torneosSuper,
+  apiCall,
+  avisarOk,
+  avisarError,
+  setConfirmar,
 }) {
   return (
     <section className="screen">
@@ -26,16 +31,20 @@ export function TorneosTab({
         <button className={gestionSubTab === 'torneos' ? 'tab activa' : 'tab'} onClick={() => setGestionSubTab('torneos')}>
           <span className="tab-icon">🏅</span><span className="tab-label">RETOS</span>
         </button>
-        <button className={gestionSubTab === 'archivo' ? 'tab activa' : 'tab'} onClick={() => setGestionSubTab('archivo')}>
-          <span className="tab-icon">📸</span><span className="tab-label">ARCHIVO RETOS</span>
-        </button>
         <button className={gestionSubTab === 'supertorneos' ? 'tab activa' : 'tab'} onClick={() => setGestionSubTab('supertorneos')}>
           <span className="tab-icon">🎖️</span><span className="tab-label">SUPERTORNEOS</span>
         </button>
+        <button className={gestionSubTab === 'archivo' ? 'tab activa' : 'tab'} onClick={() => setGestionSubTab('archivo')}>
+          <span className="tab-icon">📸</span><span className="tab-label">ARCHIVO RETOS</span>
+        </button>
+        <button className={gestionSubTab === 'encuestas' ? 'tab activa' : 'tab'} onClick={() => setGestionSubTab('encuestas')}>
+          <span className="tab-icon">🗳️</span><span className="tab-label">ENCUESTAS</span>
+        </button>
         <select className="subtabs-select" value={gestionSubTab} onChange={(e) => setGestionSubTab(e.target.value)}>
           <option value="torneos">🏅 RETOS</option>
-          <option value="archivo">📸 ARCHIVO RETOS</option>
           <option value="supertorneos">🎖️ SUPERTORNEOS</option>
+          <option value="archivo">📸 ARCHIVO RETOS</option>
+          <option value="encuestas">🗳️ ENCUESTAS</option>
         </select>
       </nav>
 
@@ -159,6 +168,10 @@ export function TorneosTab({
             ))}
           </ul>
         </div>
+      )}
+
+      {gestionSubTab === 'encuestas' && (
+        <EncuestasTab esAdmin={esAdmin} apiCall={apiCall} avisarOk={avisarOk} avisarError={avisarError} setConfirmar={setConfirmar} />
       )}
     </section>
   )

@@ -191,5 +191,25 @@ function getDb(): PDO {
     if (!in_array('usuario_id2', $colsArcades)) {
         $pdo->exec('ALTER TABLE arcades ADD COLUMN usuario_id2 INTEGER REFERENCES usuarios(id) ON DELETE SET NULL;');
     }
+    // ---- Encuestas mensuales (elección de juegos del mes) ----
+    $pdo->exec('
+        CREATE TABLE IF NOT EXISTS encuestas (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            anio       INTEGER NOT NULL,
+            mes        INTEGER NOT NULL,
+            imagen     TEXT,
+            creado_en  TEXT    NOT NULL DEFAULT (datetime(\'now\')),
+            UNIQUE (anio, mes)
+        );
+    ');
+    $pdo->exec('
+        CREATE TABLE IF NOT EXISTS encuesta_opciones (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            encuesta_id INTEGER NOT NULL REFERENCES encuestas(id) ON DELETE CASCADE,
+            nombre      TEXT    NOT NULL,
+            votos       INTEGER NOT NULL DEFAULT 0,
+            orden       INTEGER NOT NULL DEFAULT 0
+        );
+    ');
     return $pdo;
 }

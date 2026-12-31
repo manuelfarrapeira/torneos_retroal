@@ -1715,6 +1715,10 @@ export default function App() {
             eliminarTorneo={eliminarTorneo}
             quitarCaratulaReto={quitarCaratulaReto}
             torneosSuper={torneosSuper}
+            apiCall={apiCall}
+            avisarOk={avisarOk}
+            avisarError={avisarError}
+            setConfirmar={setConfirmar}
           />
         )}
 
