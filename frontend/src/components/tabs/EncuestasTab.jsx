@@ -5,6 +5,30 @@ import { fileToDataUrl } from '../../utils/file'
 
 const etiqueta = (e) => `${MESES[e.mes - 1]} ${e.anio}`
 
+function CampoImagen({ titulo, valor, original, onCambio, onError }) {
+  async function elegir(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      onCambio(await fileToDataUrl(file))
+    } catch (err) {
+      onError(err.message || 'No se pudo leer la imagen')
+    }
+  }
+
+  return (
+    <div className="encuesta-form-imagen">
+      <span>{titulo}</span>
+      {valor && <img src={valor} alt={titulo} />}
+      <div className="encuesta-form-fila">
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={elegir} />
+        {valor && <button type="button" className="btn-secundario" onClick={() => onCambio(original ? '' : null)}>QUITAR</button>}
+      </div>
+    </div>
+  )
+}
+
 function EncuestaFormulario({ inicial, onGuardar, onCancelar }) {
   const hoy = new Date()
   const [anio, setAnio] = useState(inicial?.anio || hoy.getFullYear())
@@ -12,25 +36,15 @@ function EncuestaFormulario({ inicial, onGuardar, onCancelar }) {
   const [opciones, setOpciones] = useState(
     inicial?.opciones?.length ? inicial.opciones.map((o) => ({ nombre: o.nombre, votos: o.votos })) : [{ nombre: '', votos: 0 }],
   )
-  const [imagen, setImagen] = useState(inicial?.imagen || null) // ruta existente, data URL nueva o '' (quitar)
+  // Cada imagen: ruta existente, data URL nueva, '' (quitar) o null (sin imagen)
+  const [imagen, setImagen] = useState(inicial?.imagen || null)
+  const [imagen2, setImagen2] = useState(inicial?.imagen2 || null)
   const [error, setError] = useState('')
 
   const anios = AÑOS_TORNEO.includes(anio) ? AÑOS_TORNEO : [...AÑOS_TORNEO, anio].sort()
 
   function cambiar(i, campo, valor) {
     setOpciones((ops) => ops.map((o, j) => (j === i ? { ...o, [campo]: valor } : o)))
-  }
-
-  async function elegirImagen(e) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      setImagen(await fileToDataUrl(file))
-      setError('')
-    } catch (err) {
-      setError(err.message || 'No se pudo leer la imagen')
-    }
   }
 
   function enviar(e) {
@@ -45,6 +59,7 @@ function EncuestaFormulario({ inicial, onGuardar, onCancelar }) {
       anio: Number(anio),
       mes: Number(mes),
       imagen: imagen === null ? undefined : imagen,
+      imagen2: imagen2 === null ? undefined : imagen2,
       opciones: validas.map((o) => ({ nombre: o.nombre.trim(), votos: Math.max(0, parseInt(o.votos, 10) || 0) })),
     })
   }
@@ -65,14 +80,8 @@ function EncuestaFormulario({ inicial, onGuardar, onCancelar }) {
         </label>
       </div>
 
-      <div className="encuesta-form-imagen">
-        <span>Imagen (opcional)</span>
-        {imagen && <img src={imagen} alt="Imagen de la encuesta" />}
-        <div className="encuesta-form-fila">
-          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={elegirImagen} />
-          {imagen && <button type="button" className="btn-secundario" onClick={() => setImagen(inicial?.imagen ? '' : null)}>QUITAR</button>}
-        </div>
-      </div>
+      <CampoImagen titulo="Imagen izquierda (opcional)" valor={imagen} original={inicial?.imagen} onCambio={(v) => { setImagen(v); setError('') }} onError={setError} />
+      <CampoImagen titulo="Imagen derecha (opcional)" valor={imagen2} original={inicial?.imagen2} onCambio={(v) => { setImagen2(v); setError('') }} onError={setError} />
 
       <div className="encuesta-form-opciones">
         <span>Juegos y votos</span>
@@ -134,6 +143,7 @@ function EncuestaVista({ encuesta }) {
           </ul>
           <p className="encuesta-total">{total} voto{total === 1 ? '' : 's'} en total</p>
         </div>
+        {encuesta.imagen2 && <img className="encuesta-imagen encuesta-imagen-der" src={encuesta.imagen2} alt={`Carátula ${etiqueta(encuesta)}`} loading="lazy" />}
       </div>
     </div>
   )

@@ -35,6 +35,19 @@ function borrarImagenEncuesta(?string $ruta): void {
     }
 }
 
+function resolverImagen($valor, ?string $actual): ?string {
+    if (is_string($valor) && strpos($valor, 'data:image') === 0) {
+        $nueva = guardarImagenEncuesta($valor);
+        borrarImagenEncuesta($actual);
+        return $nueva;
+    }
+    if ($valor === '') {
+        borrarImagenEncuesta($actual);
+        return null;
+    }
+    return $actual;
+}
+
 function guardarOpciones(PDO $db, int $encuestaId, $opciones): void {
     if (!is_array($opciones)) {
         $opciones = [];
@@ -68,7 +81,7 @@ try {
     $method = $_SERVER['REQUEST_METHOD'];
 
     if ($method === 'GET') {
-        $encuestas = $db->query('SELECT id, anio, mes, imagen FROM encuestas ORDER BY anio DESC, mes DESC')->fetchAll();
+        $encuestas = $db->query('SELECT id, anio, mes, imagen, imagen2 FROM encuestas ORDER BY anio DESC, mes DESC')->fetchAll();
         $stmt = $db->prepare('SELECT id, nombre, votos FROM encuesta_opciones WHERE encuesta_id = :e ORDER BY orden, id');
         foreach ($encuestas as &$e) {
             $stmt->execute([':e' => $e['id']]);
@@ -83,7 +96,6 @@ try {
         }
         $in = bodyJson();
         [$anio, $mes] = validarAnioMes($in);
-        $imagen = $in['imagen'] ?? null;
         $db->beginTransaction();
 
         if ($method === 'POST') {
@@ -93,13 +105,16 @@ try {
                 $db->rollBack();
                 fail(400, 'Ya existe una encuesta para ese año y mes');
             }
-            $rutaImg = (is_string($imagen) && strpos($imagen, 'data:image') === 0) ? guardarImagenEncuesta($imagen) : null;
-            $db->prepare('INSERT INTO encuestas (anio, mes, imagen) VALUES (:a, :m, :i)')
-               ->execute([':a' => $anio, ':m' => $mes, ':i' => $rutaImg]);
+            $db->prepare('INSERT INTO encuestas (anio, mes, imagen, imagen2) VALUES (:a, :m, :i, :i2)')
+               ->execute([
+                   ':a' => $anio, ':m' => $mes,
+                   ':i' => resolverImagen($in['imagen'] ?? null, null),
+                   ':i2' => resolverImagen($in['imagen2'] ?? null, null),
+               ]);
             $id = (int)$db->lastInsertId();
         } else {
             $id = (int)($in['id'] ?? 0);
-            $stmt = $db->prepare('SELECT id, imagen FROM encuestas WHERE id = :id');
+            $stmt = $db->prepare('SELECT id, imagen, imagen2 FROM encuestas WHERE id = :id');
             $stmt->execute([':id' => $id]);
             $actual = $stmt->fetch();
             if (!$actual) {
@@ -112,17 +127,12 @@ try {
                 $db->rollBack();
                 fail(400, 'Ya existe una encuesta para ese año y mes');
             }
-            $rutaImg = $actual['imagen'];
-            if (is_string($imagen) && strpos($imagen, 'data:image') === 0) {
-                $nueva = guardarImagenEncuesta($imagen);
-                borrarImagenEncuesta($rutaImg);
-                $rutaImg = $nueva;
-            } elseif ($imagen === '') {
-                borrarImagenEncuesta($rutaImg);
-                $rutaImg = null;
-            }
-            $db->prepare('UPDATE encuestas SET anio = :a, mes = :m, imagen = :i WHERE id = :id')
-               ->execute([':a' => $anio, ':m' => $mes, ':i' => $rutaImg, ':id' => $id]);
+            $db->prepare('UPDATE encuestas SET anio = :a, mes = :m, imagen = :i, imagen2 = :i2 WHERE id = :id')
+               ->execute([
+                   ':a' => $anio, ':m' => $mes, ':id' => $id,
+                   ':i' => resolverImagen($in['imagen'] ?? null, $actual['imagen']),
+                   ':i2' => resolverImagen($in['imagen2'] ?? null, $actual['imagen2']),
+               ]);
         }
 
         guardarOpciones($db, $id, $in['opciones'] ?? []);
@@ -134,13 +144,14 @@ try {
             fail(403, 'No tienes permisos para eliminar encuestas');
         }
         $id = (int)($_GET['id'] ?? 0);
-        $stmt = $db->prepare('SELECT imagen FROM encuestas WHERE id = :id');
+        $stmt = $db->prepare('SELECT imagen, imagen2 FROM encuestas WHERE id = :id');
         $stmt->execute([':id' => $id]);
         $e = $stmt->fetch();
         if (!$e) {
             fail(404, 'Encuesta no encontrada');
         }
         borrarImagenEncuesta($e['imagen']);
+        borrarImagenEncuesta($e['imagen2']);
         $db->prepare('DELETE FROM encuesta_opciones WHERE encuesta_id = :id')->execute([':id' => $id]);
         $db->prepare('DELETE FROM encuestas WHERE id = :id')->execute([':id' => $id]);
         ok(['ok' => true]);

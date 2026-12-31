@@ -365,18 +365,11 @@ export function VerTab({
                       )
                     })()}
                   </div>
-                  {(torneoJuego.screenshot || selTorneo.caratula_reto) && (
+                  {torneoJuego.screenshot && (
                     <div className="juego-columna-derecha">
-                      {torneoJuego.screenshot && (
-                        <div className="juego-imagen-derecha">
-                          <AsyncImage src={torneoJuego.screenshot} alt="Captura" className="lateral-screenshot" />
-                        </div>
-                      )}
-                      {selTorneo.caratula_reto && (
-                        <div className="reto-caratula-debajo-screenshot">
-                          <AsyncImage src={selTorneo.caratula_reto} alt="Carátula del reto" className="reto-caratula-grande" />
-                        </div>
-                      )}
+                      <div className="juego-imagen-derecha">
+                        <AsyncImage src={torneoJuego.screenshot} alt="Captura" className="lateral-screenshot" />
+                      </div>
                     </div>
                   )}
                 </div>

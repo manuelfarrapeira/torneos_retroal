@@ -211,5 +211,9 @@ function getDb(): PDO {
             orden       INTEGER NOT NULL DEFAULT 0
         );
     ');
+    $colsEncuestas = $pdo->query("PRAGMA table_info(encuestas)")->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('imagen2', $colsEncuestas)) {
+        $pdo->exec('ALTER TABLE encuestas ADD COLUMN imagen2 TEXT;');
+    }
     return $pdo;
 }

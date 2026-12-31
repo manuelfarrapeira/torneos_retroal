@@ -3679,7 +3679,7 @@ body.osk-abierto { padding-bottom: 340px; }
 /* ---------- Encuestas (juegos del mes) ---------- */
 .encuestas-layout { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 16px; align-items: start; }
 .encuestas-select { display: none; }
-.encuestas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 592px; overflow-y: auto; }
+.encuestas-lista { list-style: none; margin: 0; padding: 0 8px 0 0; display: flex; flex-direction: column; gap: 8px; max-height: 592px; overflow-y: auto; scrollbar-gutter: stable; }
 .encuesta-item {
   width: 100%; height: 42px; flex: 0 0 auto; text-align: left; font-family: var(--font-body); font-weight: 700; font-size: 14px;
   padding: 10px 12px; color: var(--sms-blue-dark); background: var(--bg-bone-card);
@@ -3689,12 +3689,14 @@ body.osk-abierto { padding-bottom: 340px; }
 .encuestas-detalle { position: relative; background: var(--bg-bone-card); border: 2px solid var(--sms-blue); border-radius: 8px; padding: 16px; min-width: 0; }
 .encuesta-admin { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
 .encuesta-titulo { font-family: var(--font-pixel); font-size: 12px; color: var(--sms-blue-dark); margin: 0 60px 14px 0; line-height: 1.6; }
-.encuesta-cuerpo { display: flex; gap: 16px; align-items: stretch; min-height: 280px; }
+.encuesta-cuerpo { display: flex; gap: 16px; align-items: flex-start; }
 .encuesta-contenido { flex: 1; min-width: 0; }
-.encuesta-imagen { flex: 0 0 auto; width: 320px; max-width: 48%; height: auto; object-fit: cover; border-radius: 8px; border: 2px solid var(--sms-blue-dark); }
+.encuesta-imagen { flex: 0 0 auto; width: 320px; max-width: 34%; height: auto; border-radius: 8px; border: 2px solid var(--sms-blue-dark); }
 @media (max-width: 768px) {
-  .encuesta-cuerpo { flex-direction: column; min-height: 0; }
-  .encuesta-imagen { order: 2; width: 100%; max-width: 320px; margin: 0 auto; object-fit: contain; }
+  .encuesta-cuerpo { flex-direction: column; align-items: stretch; }
+  .encuesta-contenido { order: 1; }
+  .encuesta-imagen { order: 2; width: 100%; max-width: 380px; margin: 0 auto; }
+  .encuesta-imagen.encuesta-imagen-der { order: 3; }
 }
 @media (max-width: 520px) {
   .encuesta-imagen { width: 100%; max-width: 320px; }
