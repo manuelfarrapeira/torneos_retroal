@@ -67,7 +67,8 @@ Se hace desde la propia Batocera con un teclado conectado.
 6. Si el juego no aparece en Scripts (dentro de la carpeta "torneos"): Menú > Configuración de juegos > Actualizar lista de juegos.
 
 Se puede ejecutar varias veces sin problema (no duplica nada). Antes de tocar
-gamelist.xml, profiles.ini y es_settings.cfg guarda una copia de seguridad (.bak).
+gamelist.xml y profiles.ini guarda una copia de seguridad (.bak). Las copias de
+es_settings.cfg van a configs/emulationstation/copias_es_settings/ (solo las 5 últimas).
 
 Contenido
 ---------

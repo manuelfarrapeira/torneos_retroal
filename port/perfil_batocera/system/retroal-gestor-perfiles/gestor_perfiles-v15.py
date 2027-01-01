@@ -62,6 +62,19 @@ def detener_emulationstation():
     time.sleep(0.5)
 
 
+COPIAS_ES_SETTINGS_DIR = os.path.join(os.path.dirname(ES_SETTINGS_FILE), "copias_es_settings")
+MAX_COPIAS_ES_SETTINGS = 5
+
+
+def copiar_es_settings():
+    """Copia es_settings.cfg a copias_es_settings/ conservando solo las últimas 5 (borra la más antigua)."""
+    os.makedirs(COPIAS_ES_SETTINGS_DIR, exist_ok=True)
+    copias = sorted(f for f in os.listdir(COPIAS_ES_SETTINGS_DIR) if f.startswith("es_settings.cfg.bak-"))
+    for vieja in copias[:max(0, len(copias) - (MAX_COPIAS_ES_SETTINGS - 1))]:
+        os.remove(os.path.join(COPIAS_ES_SETTINGS_DIR, vieja))
+    shutil.copy2(ES_SETTINGS_FILE, os.path.join(COPIAS_ES_SETTINGS_DIR, "es_settings.cfg.bak-" + time.strftime("%Y%m%d%H%M%S")))
+
+
 def activar_nick_personalizado():
     """Marca en es_settings.cfg la opción del tema 'Tu apodo: Personalizado' para que se muestre el perfil.
     Debe llamarse con EmulationStation parado: al cerrarse reescribe el fichero y pisaría el cambio."""
@@ -74,7 +87,7 @@ def activar_nick_personalizado():
         elif nodo.get("value") == "custom":
             return
         nodo.set("value", "custom")
-        shutil.copy2(ES_SETTINGS_FILE, ES_SETTINGS_FILE + ".bak-perfiles")
+        copiar_es_settings()
         ET.indent(arbol, space="\t")
         arbol.write(ES_SETTINGS_FILE, encoding="utf-8", xml_declaration=True)
         log("Opción del tema 'user-username' puesta en 'custom' en es_settings.cfg")
@@ -112,7 +125,7 @@ def cambiar_ajustes_es_de_perfil(actual, nuevo):
             if nodo is None:
                 nodo = ET.SubElement(raiz, "string", name=clave, value="")
             nodo.set("value", guardados[clave])
-        shutil.copy2(ES_SETTINGS_FILE, ES_SETTINGS_FILE + ".bak-perfiles")
+        copiar_es_settings()
         ET.indent(arbol, space="\t")
         arbol.write(ES_SETTINGS_FILE, encoding="utf-8", xml_declaration=True)
         log(f"Colecciones activas y sistemas ocultos cargados para '{nuevo}'")

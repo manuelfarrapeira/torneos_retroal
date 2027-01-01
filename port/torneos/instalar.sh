@@ -360,8 +360,14 @@ if coleccion in actuales:
     print(0)
 else:
     if os.path.exists(ruta):
-        import shutil, time
-        shutil.copy(ruta, ruta + ".bak-" + time.strftime("%Y%m%d%H%M%S"))
+        import glob, shutil, time
+        carpeta = os.path.join(os.path.dirname(ruta), "copias_es_settings")
+        os.makedirs(carpeta, exist_ok=True)
+        # Se conservan solo las 5 últimas copias: se elimina la más antigua antes de crear la nueva
+        copias = sorted(glob.glob(os.path.join(carpeta, "es_settings.cfg.bak-*")))
+        for vieja in copias[:max(0, len(copias) - 4)]:
+            os.remove(vieja)
+        shutil.copy(ruta, os.path.join(carpeta, "es_settings.cfg.bak-" + time.strftime("%Y%m%d%H%M%S")))
     nodo.set("value", ",".join(actuales + [coleccion]))
     ET.indent(arbol, space="\t")
     arbol.write(ruta, encoding="utf-8", xml_declaration=True)
