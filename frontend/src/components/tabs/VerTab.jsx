@@ -51,9 +51,13 @@ export function VerTab({
   avisarError,
   setPanteonTorneoId,
   setPanteonPreview,
+  panteonTipo,
+  setPanteonTipo,
   setFormPanteonModal,
   quitarImagenPanteon,
 }) {
+  const esSuper = panteonTipo === 'super'
+  const panteonLista = esSuper ? torneosSuper : torneosMensuales
   return (
     <section className="screen">
       <h2 className="panel-title">▸ TABLA DE RÉCORDS</h2>
@@ -510,13 +514,14 @@ export function VerTab({
 
       {verSubTab === 'panteon' && (
         <div className="subtab-panel">
+          <h3 className="panel-subtitle">👑 EL PANTEÓN DE LOS CAMPEONES</h3>
           {esAdmin && (
             <button
               className="btn-nuevo"
               onClick={() => {
-                const sinImagen = torneosMensuales.filter((t) => !t.imagen_campeon)
+                const sinImagen = panteonLista.filter((t) => !t.imagen_campeon)
                 if (sinImagen.length === 0) {
-                  avisarError('Todos los retos mensuales ya tienen una imagen asignada. Elimina alguna del Panteón si deseas cambiarla.')
+                  avisarError(`Todos los ${esSuper ? 'supertorneos' : 'retos mensuales'} ya tienen una imagen asignada. Elimina alguna del Panteón si deseas cambiarla.`)
                   return
                 }
                 setPanteonTorneoId('')
@@ -524,18 +529,26 @@ export function VerTab({
                 setFormPanteonModal(true)
               }}
             >
-              + ASIGNAR CAMPEÓN
+              {esSuper ? '+ ASIGNAR SUPERCAMPEÓN' : '+ ASIGNAR CAMPEÓN'}
             </button>
           )}
 
-          <div className="panteon-galeria" style={{ marginTop: esAdmin ? '20px' : '0' }}>
-            <h3 className="panel-subtitle">👑 EL PANTEÓN DE LOS CAMPEONES</h3>
-            {torneosMensuales.filter((t) => t.imagen_campeon).length === 0 ? (
-              <p className="vacio-inline">Todavía no hay carteles asignados en el Panteón de los Campeones.</p>
+          <div className="tabs" style={{ margin: '14px 0' }}>
+            <button className={panteonTipo === 'mensual' ? 'tab activa' : 'tab'} onClick={() => setPanteonTipo('mensual')}>
+              <span className="tab-icon">🏆</span><span className="tab-label">RETOS</span>
+            </button>
+            <button className={panteonTipo === 'super' ? 'tab activa' : 'tab'} onClick={() => setPanteonTipo('super')}>
+              <span className="tab-icon">🎖️</span><span className="tab-label">SUPERTORNEOS</span>
+            </button>
+          </div>
+
+          <div className="panteon-galeria">
+            {panteonLista.filter((t) => t.imagen_campeon).length === 0 ? (
+              <p className="vacio-inline">Todavía no hay carteles asignados en el Panteón de los {esSuper ? 'Supercampeones' : 'Campeones'}.</p>
             ) : (
               <div className="panteon-scroll-wrap">
                 <div className="panteon-grid">
-                  {torneosMensuales
+                  {panteonLista
                     .filter((t) => t.imagen_campeon)
                     .map((t) => (
                       <div key={t.id} className="panteon-card">
@@ -555,7 +568,7 @@ export function VerTab({
                               </button>
                             )}
                           </div>
-                          <span className="panteon-juego">{t.juegos[0]?.nombre || 'Sin juego'}</span>
+                          {!esSuper && <span className="panteon-juego">{t.juegos[0]?.nombre || 'Sin juego'}</span>}
                           {t.campeon && (
                             <span className="panteon-campeon-tag">👑 {t.campeon}</span>
                           )}

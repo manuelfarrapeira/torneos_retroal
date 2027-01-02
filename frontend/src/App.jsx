@@ -245,6 +245,7 @@ export default function App() {
   // ---- Panteón de los Campeones ----
   const [panteonTorneoId, setPanteonTorneoId] = useState('')
   const [panteonPreview, setPanteonPreview] = useState(null)
+  const [panteonTipo, setPanteonTipo] = useState('mensual') // 'mensual' (retos) | 'super' (supertorneos)
   const [formPanteonModal, setFormPanteonModal] = useState(false)
 
   // ---- Normas de los Torneos y Torneito Retroal ----
@@ -370,7 +371,7 @@ export default function App() {
 
   async function guardarPanteon(e) {
     e.preventDefault()
-    if (!panteonTorneoId) { avisarError('Selecciona un reto mensual'); return }
+    if (!panteonTorneoId) { avisarError(panteonTipo === 'super' ? 'Selecciona un supertorneo' : 'Selecciona un reto mensual'); return }
     const torneoActual = torneos.find((t) => t.id === panteonTorneoId)
     if (torneoActual?.imagen_campeon) {
       avisarError('Este torneo ya tiene una imagen asignada. Elimínala primero si deseas cambiarla.')
@@ -1532,6 +1533,8 @@ export default function App() {
             avisarError={avisarError}
             setPanteonTorneoId={setPanteonTorneoId}
             setPanteonPreview={setPanteonPreview}
+            panteonTipo={panteonTipo}
+            setPanteonTipo={setPanteonTipo}
             setFormPanteonModal={setFormPanteonModal}
             quitarImagenPanteon={quitarImagenPanteon}
           />
@@ -2183,15 +2186,15 @@ export default function App() {
       {formPanteonModal && esAdmin && (
         <div className="modal-overlay" onClick={() => setFormPanteonModal(false)}>
           <div className="modal modal-form-panteon" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-titulo">🏛️ ASIGNAR CAMPEÓN EN EL PANTEÓN</h3>
+            <h3 className="modal-titulo">🏛️ ASIGNAR {panteonTipo === 'super' ? 'SUPERCAMPEÓN' : 'CAMPEÓN'} EN EL PANTEÓN</h3>
             <p className="form-ayuda" style={{ marginBottom: '14px' }}>
-              Selecciona un reto mensual y sube el cartel o foto conmemorativa en honor a su campeón.
+              Selecciona {panteonTipo === 'super' ? 'un supertorneo' : 'un reto mensual'} y sube el cartel o foto conmemorativa en honor a su {panteonTipo === 'super' ? 'supercampeón' : 'campeón'}.
             </p>
 
             <form className="panteon-form" onSubmit={guardarPanteon}>
               <SelectorTorneo
-                torneos={torneosMensuales.filter((t) => !t.imagen_campeon)}
-                sel={torneosMensuales.find((x) => x.id === panteonTorneoId) || null}
+                torneos={torneos.filter((t) => t.tipo === panteonTipo && !t.imagen_campeon)}
+                sel={torneos.find((x) => x.id === panteonTorneoId) || null}
                 onSel={(t) => {
                   if (t) {
                     setPanteonTorneoId(t.id)

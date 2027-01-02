@@ -26,13 +26,39 @@ function juegosDelTorneo(PDO $db, int $torneoId): array {
     return $stmt->fetchAll();
 }
 
+// Campeón: en retos, el primero del ranking de su juego; en supertorneos, el primero
+// de la clasificación general (puntos 10..1 por posición en cada juego, sumados).
 function campeonDelTorneo(PDO $db, int $torneoId): ?string {
-    $stmtJuego = $db->prepare('SELECT juego_id FROM torneo_juegos WHERE torneo_id = :t ORDER BY orden ASC LIMIT 1');
-    $stmtJuego->execute([':t' => $torneoId]);
-    $jid = $stmtJuego->fetchColumn();
-    if (!$jid) return null;
+    $stmtTipo = $db->prepare('SELECT tipo FROM torneos WHERE id = :t');
+    $stmtTipo->execute([':t' => $torneoId]);
+    $tipo = $stmtTipo->fetchColumn();
 
-    $parametrosJuego = parametrosDelJuego($db, (int) $jid);
+    $stmtJuegos = $db->prepare('SELECT juego_id FROM torneo_juegos WHERE torneo_id = :t ORDER BY orden ASC, id ASC');
+    $stmtJuegos->execute([':t' => $torneoId]);
+    $jids = $stmtJuegos->fetchAll(PDO::FETCH_COLUMN);
+    if (!$jids) return null;
+
+    if ($tipo !== 'super') {
+        return rankingJuegoTorneo($db, $torneoId, (int) $jids[0])[0]['usuario'] ?? null;
+    }
+
+    $puntosPos = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+    $totales = [];
+    foreach ($jids as $jid) {
+        foreach (rankingJuegoTorneo($db, $torneoId, (int) $jid) as $idx => $f) {
+            $uid = $f['usuario_id'];
+            if (!isset($totales[$uid])) $totales[$uid] = ['usuario' => $f['usuario'], 'puntos' => 0];
+            $totales[$uid]['puntos'] += $puntosPos[$idx] ?? 0;
+        }
+    }
+    if (!$totales) return null;
+    $totales = array_values($totales);
+    usort($totales, fn($a, $b) => $b['puntos'] <=> $a['puntos']);
+    return $totales[0]['usuario'];
+}
+
+function rankingJuegoTorneo(PDO $db, int $torneoId, int $jid): array {
+    $parametrosJuego = parametrosDelJuego($db, $jid);
 
     $stmt = $db->prepare('
         SELECT p.id, p.juego_id, p.usuario_id, p.torneo_id, p.fecha, p.creado_en, u.nombre AS usuario
@@ -42,7 +68,7 @@ function campeonDelTorneo(PDO $db, int $torneoId): ?string {
     ');
     $stmt->execute([':t' => $torneoId, ':j' => $jid]);
     $filas = $stmt->fetchAll();
-    if (empty($filas)) return null;
+    if (empty($filas)) return [];
 
     $ids = implode(',', array_map(fn($f) => (int) $f['id'], $filas));
     $vRows = $db->query("
@@ -60,8 +86,7 @@ function campeonDelTorneo(PDO $db, int $torneoId): ?string {
     }
     unset($f);
 
-    $filas = ordenarPorRanking($filas, $parametrosJuego);
-    return $filas[0]['usuario'] ?? null;
+    return ordenarPorRanking($filas, $parametrosJuego);
 }
 
 function torneoRow(PDO $db, int $id): ?array {
